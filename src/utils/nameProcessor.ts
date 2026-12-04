@@ -1,3 +1,9 @@
+/**
+ * File: src/utils/nameProcessor.ts
+ * Description: Utility for processing and sanitizing guest names and profile inputs.
+ * Author: Luke Frohling
+ */
+
 export const SWEAR_WORDS = [
   'fuck', 'shit', 'bitch', 'asshole', 'dick', 'pussy', 'cunt', 'bastard', 'motherfucker', 'wanker'
 ];

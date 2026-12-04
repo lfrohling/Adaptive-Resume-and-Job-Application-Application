@@ -1,3 +1,9 @@
+/**
+ * File: src/firebase.ts
+ * Description: Initializes Firebase authentication and Firestore services.
+ * Author: Luke Frohling
+ */
+
 import { initializeApp, getApps, getApp } from 'firebase/app';
 import { getAuth } from 'firebase/auth';
 import { getFirestore } from 'firebase/firestore';

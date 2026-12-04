@@ -1,3 +1,9 @@
+/**
+ * File: src/components/PlatformAdvice.tsx
+ * Description: Renders expert career guidance and platform architecture advice.
+ * Author: Luke Frohling
+ */
+
 import React from 'react';
 import { Compass, CheckCircle2, XCircle, Zap, Shield, Sparkles, FileText, ArrowRight, DollarSign, Cpu } from 'lucide-react';
 

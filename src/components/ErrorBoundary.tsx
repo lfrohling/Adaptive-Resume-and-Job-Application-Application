@@ -1,3 +1,9 @@
+/**
+ * File: src/components/ErrorBoundary.tsx
+ * Description: React error boundary component catching runtime rendering exceptions and offering recovery.
+ * Author: Luke Frohling
+ */
+
 import React, { Component, ErrorInfo, ReactNode } from 'react';
 import { AlertCircle, RefreshCw } from 'lucide-react';
 

@@ -1,3 +1,9 @@
+/**
+ * File: src/utils/logger.ts
+ * Description: Client-side logging utility for capturing runtime errors and diagnostics.
+ * Author: Luke Frohling
+ */
+
 type LogEntry = {
   timestamp: string;
   type: 'error' | 'warning' | 'info';

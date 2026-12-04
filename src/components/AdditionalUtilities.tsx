@@ -1,3 +1,9 @@
+/**
+ * File: src/components/AdditionalUtilities.tsx
+ * Description: Provides auxiliary utilities such as JSON export/import and snapshot management.
+ * Author: Luke Frohling
+ */
+
 import React from 'react';
 import { Layers, Copy, History, Sparkles, FileText, Download, Upload, Folder, RefreshCw } from 'lucide-react';
 import { MasterResume, SkillCategory } from '../types/resume';

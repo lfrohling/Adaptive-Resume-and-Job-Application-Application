@@ -1,3 +1,9 @@
+/**
+ * File: src/types/resume.ts
+ * Description: TypeScript interfaces for Master Resume data structures, experience, skills, and tailored resume outputs.
+ * Author: Luke Frohling
+ */
+
 export interface ContactInfo {
   fullName: string;
   headline: string;
@@ -250,6 +256,8 @@ export interface TailoredResume {
   }[];
   education: EducationItem[];
   certifications: CertificationItem[];
+  licenses?: LicenseItem[];
+  training?: TrainingItem[];
   atsAnalysis?: ATSAnalysis;
   harvestedInsights?: HarvestSuggestion[];
   coverLetter?: string;

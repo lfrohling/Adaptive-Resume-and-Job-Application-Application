@@ -1,3 +1,9 @@
+/**
+ * File: src/components/QAStudio.tsx
+ * Description: Interactive Q&A studio for generating interview talking points and role-specific Q&A pairs.
+ * Author: Luke Frohling
+ */
+
 import React, { useState, useEffect } from 'react';
 import { Plus, Minus, X, Save, Sparkles, Loader2, Trash2 } from 'lucide-react';
 import { TailoredResume } from '../types/resume';
@@ -11,9 +17,11 @@ interface QAPair {
 interface QAStudioProps {
   tailoredResume: TailoredResume | null;
   onSave: (pairs: QAPair[]) => void;
+  getApiHeaders?: () => Promise<Record<string, string>>;
 }
 
-export const QAStudio: React.FC<QAStudioProps> = ({ tailoredResume, onSave }) => {
+export const QAStudio: React.FC<QAStudioProps> = ({ tailoredResume, onSave, getApiHeaders }) => {
+
   const [qaPairs, setQaPairs] = useState<QAPair[]>([]);
   const [isGenerating, setIsGenerating] = useState(false);
   const [saveStatus, setSaveStatus] = useState<string | null>(null);
@@ -56,9 +64,12 @@ export const QAStudio: React.FC<QAStudioProps> = ({ tailoredResume, onSave }) =>
     setIsGenerating(true);
     const validPairs = qaPairs.filter(p => p.question.trim() !== '');
     try {
+
+      const headers = getApiHeaders ? await getApiHeaders() : { 'Content-Type': 'application/json' };
       const response = await fetch('/api/gemini/answer-qa', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers,
+
         body: JSON.stringify({ 
           qaPairs: validPairs, 
           tailoredResume,

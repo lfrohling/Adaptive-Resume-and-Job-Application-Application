@@ -1,3 +1,9 @@
+/**
+ * File: src/components/MasterSnapshotsModal.tsx
+ * Description: Modal interface for managing master resume snapshots and version rollbacks.
+ * Author: Luke Frohling
+ */
+
 import React, { useState } from 'react';
 import {
   History,

@@ -167,12 +167,26 @@ export const JobIngestion: React.FC<JobIngestionProps> = ({
   const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    const isPdf = file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
     const reader = new FileReader();
     reader.onload = (event) => {
-      const text = event.target?.result as string;
-      onIngestJob(sanitizeText(text), 'text', localIndustry, pageBudget, overrides);
+      const result = event.target?.result as string;
+      const mergedOverrides = {
+        ...overrides,
+        emphasisOverride: { enabled: true, value: localEmphasis },
+        obscureOldDates,
+      } as any;
+      if (isPdf) {
+        onIngestJob(result, 'pdf', localIndustry, pageBudget, mergedOverrides);
+      } else {
+        onIngestJob(sanitizeText(result), 'text', localIndustry, pageBudget, mergedOverrides);
+      }
     };
-    reader.readAsText(file);
+    if (isPdf) {
+      reader.readAsDataURL(file);
+    } else {
+      reader.readAsText(file);
+    }
   };
 
   const isReIngestingWithPrefilled = Boolean(
@@ -198,8 +212,8 @@ export const JobIngestion: React.FC<JobIngestionProps> = ({
 
   const trainingItems = (masterResume?.training || []).map((t) => ({
     id: t.id,
-    label: t.course,
-    sub: `${t.provider}${t.year ? ` (${t.year})` : ''}`,
+    label: t.title,
+    sub: `${t.institution}${t.year ? ` (${t.year})` : ''}`,
   }));
 
   const licenseItems = (masterResume?.licenses || []).map((l) => ({
@@ -540,10 +554,12 @@ export const JobIngestion: React.FC<JobIngestionProps> = ({
             <div className="w-10 h-10 rounded-full bg-indigo-600/20 text-indigo-400 flex items-center justify-center">
               <FileText className="w-5 h-5" />
             </div>
+
             <div>
               <span className="text-xs font-semibold text-slate-200 block">Choose a job description file</span>
-              <span className="text-[11px] text-slate-500">Supports PDF, TXT, MD, RTF, HTML, MHTML</span>
+              <span className="text-[11px] text-slate-500">Supports PDF, TXT, MD, RTF, HTML, MHTML (Max size: 15MB)</span>
             </div>
+
           </label>
         </div>
       )}

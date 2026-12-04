@@ -69,10 +69,39 @@ export default function App() {
   const [user, setUser] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
-  const OWNER_EMAIL = (import.meta.env.VITE_OWNER_EMAIL || 'lfrohling@gmail.com').trim().toLowerCase();
+  const OWNER_EMAIL = (import.meta.env.VITE_OWNER_EMAIL || 'jane.doe@example.com').trim().toLowerCase();
+  const [guestGeminiKey, setGuestGeminiKey] = useState<string>(() => sessionStorage.getItem('omnibase_guest_gemini_key') || '');
+  
+  const [isByokModalOpen, setIsByokModalOpen] = useState<boolean>(false);
+  const [byokInput, setByokInput] = useState<string>('');
+  const [byokHelpOpen, setByokHelpOpen] = useState<Record<number, boolean>>({});
+  const [unregisteredGoogleModal, setUnregisteredGoogleModal] = useState<{ open: boolean; guestName: string }>({
+    open: false,
+    guestName: 'Portfolio Visitor',
+  });
+
+  const getApiHeaders = async (): Promise<Record<string, string>> => {
+    const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+    if (auth.currentUser) {
+      const token = await auth.currentUser.getIdToken(true);
+      headers['Authorization'] = `Bearer ${token}`;
+    } else if (guestGeminiKey) {
+      headers['x-user-gemini-key'] = guestGeminiKey;
+    }
+    return headers;
+  };
 
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, (firebaseUser) => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('demo') === 'true' && !auth.currentUser) {
+      handleLogin('Portfolio Visitor', true);
+    }
+  }, []);
+
+  useEffect(() => {
+
+    const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
+
       if (isDemoMode) return;
       if (firebaseUser) {
         const email = (firebaseUser.email || '').trim().toLowerCase();
@@ -81,10 +110,15 @@ export default function App() {
           setUser(email);
           setIsDemoMode(false);
           setLoading(false);
+
         } else {
-          // Non-owner Google sign-in: route into Demo Mode with their name, 0 API tokens
-          handleLogin(firebaseUser.displayName || 'Guest', true);
+          const visitorName = firebaseUser.displayName || 'Portfolio Visitor';
+          await auth.signOut();
+          setIsAuthenticated(false);
+          setLoading(false);
+          setUnregisteredGoogleModal({ open: true, guestName: visitorName });
         }
+
       } else {
         setIsAuthenticated(false);
         setUser((prev) => (isDemoMode ? prev : null));
@@ -360,7 +394,13 @@ export default function App() {
     overrides?: IngestionOverrides
   ) => {
     if (!masterResume) return;
-    const content = sanitizeText(rawContent);
+    const isPdfDataUrl = typeof rawContent === 'string' && rawContent.startsWith('data:application/pdf;base64,');
+    const content = isPdfDataUrl ? '' : sanitizeText(rawContent);
+    if (!isPdfDataUrl && (!content || content.trim().length < 10)) {
+      showToast('Nothing to process: Please enter a job description, URL, or upload a non-empty PDF first.');
+      return;
+    }
+
     const safeIndustry = industry || '';
     const safePageBudget = requestedPageBudget !== undefined ? requestedPageBudget : 0;
     const budgetLabel = safePageBudget === 0 ? 'Full Version' : `${safePageBudget}-Page`;
@@ -368,8 +408,9 @@ export default function App() {
     setJobParseError(null);
 
     try {
-      if (isDemoMode) {
+      if (isDemoMode && !guestGeminiKey) {
         await new Promise(r => setTimeout(r, 900));
+
         const titleLine = content.split('\n')[0] || 'Senior Engineering Leader';
         const jobTitle = titleLine.length > 40 ? titleLine.slice(0, 37) + '...' : titleLine;
         const companyName = 'Global Innovation Corp';
@@ -426,12 +467,14 @@ export default function App() {
         return;
       }
 
+      const authHeaders = await getApiHeaders();
       const detailsRes = await fetch('/api/gemini/parse-job-description', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ 
+        headers: authHeaders,
+        body: JSON.stringify({
           type, 
           content,
+          ...(isPdfDataUrl ? { pdfBase64: rawContent } : {}),
           model: localStorage.getItem('omibase_gemini_model') || 'gemini-3.1-flash-lite'
         }),
       });
@@ -446,14 +489,17 @@ export default function App() {
       
       if (!detailsRes.ok) throw new Error(data.error || 'Failed to parse job details');
       const { jobTitle, companyName } = data;
+      const resolvedPosting = (data.extractedText && data.extractedText.trim()) || content;
 
       const activeEmphasis = overrides?.emphasisOverride?.enabled ? overrides.emphasisOverride.value : 'technical';
+
       const tailorRes = await fetch('/api/gemini/tailor-resume', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: authHeaders,
         body: JSON.stringify({
           masterResume,
-          jobPosting: content,
+          jobPosting: resolvedPosting,
+
           jobTitle,
           companyName,
           pageBudget: safePageBudget,
@@ -657,8 +703,9 @@ showToast(`Successfully ingested job (${budgetLabel} format)!`);
     }
   }, [isAuthenticated, isDemoMode, user]);
 
-  const handleLogin = (identifier: string, isGuest: boolean) => {
+  const handleLogin = async (identifier: string, isGuest: boolean) => {
     if (isGuest) {
+
       const processedName = processGuestName(identifier);
       const processedEmail = processGuestEmail(processedName);
       const baseResume = JANE_DOE_MASTER_RESUME;
@@ -682,13 +729,18 @@ showToast(`Successfully ingested job (${budgetLabel} format)!`);
       setUser(processedName);
       setIsDemoMode(true);
       setLoading(false);
+
     } else {
       const cleanEmail = identifier.trim().toLowerCase();
       if (cleanEmail !== OWNER_EMAIL) {
-        handleLogin(identifier, true);
+        await auth.signOut();
+        setIsAuthenticated(false);
+        setLoading(false);
+        setUnregisteredGoogleModal({ open: true, guestName: identifier || 'Portfolio Visitor' });
         return;
       }
       setIsAuthenticated(true);
+
       setUser(cleanEmail);
       setIsDemoMode(false);
       setLoading(true);
@@ -734,13 +786,91 @@ showToast(`Successfully ingested job (${budgetLabel} format)!`);
     }
   };
 
+
   if (loading) return <div className="flex items-center justify-center min-h-screen bg-slate-950 text-white">Loading data...</div>;
 
   if (!isAuthenticated && !isDemoMode) {
-    return <AuthScreen onLogin={handleLogin} />;
+    return (
+      <>
+        <AuthScreen onLogin={handleLogin} />
+        {unregisteredGoogleModal.open && (
+          <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+            <div className="bg-slate-900 border border-amber-500/40 rounded-2xl max-w-lg w-full p-6 space-y-4 shadow-2xl my-auto">
+              <div className="flex items-center gap-2.5">
+                <span className="px-2.5 py-1 rounded-md bg-amber-500/20 border border-amber-400/40 text-amber-300 font-extrabold uppercase tracking-wider text-[10px]">
+                  Registration Notice
+                </span>
+                <h3 className="text-base font-bold text-white">New Registrations Are Currently Closed</h3>
+              </div>
+
+              <p className="text-xs text-slate-300 leading-relaxed">
+                Hi <strong className="text-white">{unregisteredGoogleModal.guestName}</strong> — new user account registrations are currently closed while OmniBase is in private preview. Signing in with an unregistered Google account does not grant access beyond the standard <strong>Demo Sandbox</strong> (or <strong>Free Visitor BYOK</strong> mode).
+              </p>
+
+            <div className="bg-emerald-950/30 border border-emerald-500/30 rounded-xl p-3.5 space-y-1.5 text-[11px] text-emerald-100/90">
+              <div className="font-bold text-emerald-300">🔒 Zero Credential Retention &amp; Browser Session Note</div>
+              <p className="leading-relaxed">
+                We <strong>do not store or retain</strong> your Google login, email, or credentials in our database, and your OmniBase session has been signed out.
+              </p>
+              <p className="leading-relaxed text-emerald-200/80">
+                <strong>Note on Browser Google Cookies:</strong> Signing out of OmniBase does not log you out of Google itself (e.g., Gmail or Drive) in your browser—if you are on a shared device, remember to sign out of Google directly.
+              </p>
+            </div>
+
+              <div className="bg-slate-950 border border-slate-800 rounded-xl p-3.5 space-y-1.5 text-[11px] text-slate-300">
+                <div className="font-bold text-white">How to Remove This App From Your Google Account&apos;s Trusted List:</div>
+                <ol className="list-decimal list-inside space-y-1 text-slate-400">
+                  <li>
+                    Open your{' '}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const permsUrl = 'https://' + ['myaccount', 'google', 'com'].join('.') + '/permissions';
+                        window.open(permsUrl, '_blank', 'noopener,noreferrer');
+                      }}
+                      className="text-cyan-300 underline hover:text-cyan-200 cursor-pointer"
+                    >
+                      Google Account Third-Party Connections ↗
+                    </button>
+                    .
+                  </li>
+                  <li>Select this application from your list of connected apps &amp; services.</li>
+                  <li>Click <strong>Delete all connections you have with this app</strong> and confirm.</li>
+                </ol>
+              </div>
+
+              <div className="pt-2 border-t border-slate-800 space-y-2.5">
+                <p className="text-[11px] text-amber-200/90 text-right">
+                  Clicking <strong>&ldquo;I Understand&rdquo;</strong> will also sign you out of your Google Account session in OmniBase before opening the Demo Sandbox.
+                </p>
+                <div className="flex justify-end">
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const nameToUse = unregisteredGoogleModal.guestName;
+                      await auth.signOut();
+                      Object.keys(localStorage).forEach((k) => {
+                        if (k.startsWith('firebase:')) localStorage.removeItem(k);
+                      });
+                      setUnregisteredGoogleModal({ open: false, guestName: 'Portfolio Visitor' });
+                      handleLogin(nameToUse, true);
+                    }}
+                    className="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-xs font-bold text-white shadow-lg shadow-indigo-600/30 transition cursor-pointer"
+                  >
+                    I Understand — Sign Out &amp; Continue to Demo Sandbox
+                  </button>
+                </div>
+              </div>
+
+            </div>
+          </div>
+        )}
+      </>
+    );
   }
 
   return (
+
     <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col font-sans">
       <Header
         activeTab={activeTab}
@@ -763,11 +893,148 @@ showToast(`Successfully ingested job (${budgetLabel} format)!`);
             setIsDirty(false);
             isDirtyRef.current = false;
         }}
+
         isDemoMode={isDemoMode}
+        hasGuestKey={!!guestGeminiKey}
+        guestName={user}
+        onChangeGuestName={(newName: string) => {
+          const processedName = processGuestName(newName);
+          const processedEmail = processGuestEmail(processedName);
+          const personalizedBase = applyNameReplacement(JANE_DOE_MASTER_RESUME, processedName);
+          setMasterResume((prev) => ({
+            ...(prev || personalizedBase),
+            ...personalizedBase,
+            _guestName: processedName,
+            contact: {
+              ...personalizedBase.contact,
+              fullName: processedName,
+              email: processedEmail,
+            },
+          }));
+          const updatedHistory = applyNameReplacement(JANE_DOE_SAMPLE_HISTORY, processedName);
+          setTailoredHistory(updatedHistory);
+          setCurrentTailored((prev) =>
+            prev ? applyNameReplacement(prev, processedName) : null
+          );
+          setUser(processedName);
+          showToast(`Full Name, Resume & Cover Letter updated live for ${processedName}!`);
+        }}
         onShowToast={showToast}
       />
 
+      {isDemoMode && (
+        <div className={`no-print border-b px-4 py-3 text-xs flex flex-wrap items-center justify-between gap-3 transition-colors ${
+          guestGeminiKey
+            ? 'bg-gradient-to-r from-emerald-950 via-teal-950/90 to-slate-900 border-emerald-500/50'
+            : 'bg-gradient-to-r from-indigo-950 via-slate-900 to-amber-950/60 border-indigo-500/40'
+        }`}>
+          <div className="flex flex-wrap items-center gap-3">
+            <span className={`px-2.5 py-1 rounded-md font-extrabold uppercase tracking-wider text-[10px] border shadow-sm ${
+              guestGeminiKey
+                ? 'bg-emerald-500/25 border-emerald-400/60 text-emerald-300'
+                : 'bg-amber-500/20 border-amber-400/50 text-amber-300'
+            }`}>
+              {guestGeminiKey ? '✓ LIVE AI UNLOCKED (BYOK)' : 'DEMO SANDBOX'}
+            </span>
+
+
+            {!guestGeminiKey ? (
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  const inputEl = e.currentTarget.elements.namedItem('heroGuestName') as HTMLInputElement;
+                  const val = inputEl?.value?.trim();
+                  if (!val) return;
+                  const processedName = processGuestName(val);
+                  const processedEmail = processGuestEmail(processedName);
+                  const personalizedBase = applyNameReplacement(JANE_DOE_MASTER_RESUME, processedName);
+                  setMasterResume((prev) => ({
+                    ...(prev || personalizedBase),
+                    ...personalizedBase,
+                    _guestName: processedName,
+                    contact: {
+                      ...personalizedBase.contact,
+                      fullName: processedName,
+                      email: processedEmail,
+                    },
+                  }));
+                  setTailoredHistory(applyNameReplacement(JANE_DOE_SAMPLE_HISTORY, processedName));
+                  setCurrentTailored((prev) => (prev ? applyNameReplacement(prev, processedName) : null));
+                  setUser(processedName);
+                  showToast(`Full Name, Resume & Cover Letter updated live for ${processedName}!`);
+                }}
+                className="flex flex-wrap items-center gap-2 bg-slate-950 border-2 border-cyan-500/60 rounded-xl px-3 py-1.5 shadow-lg shadow-cyan-500/10"
+              >
+                <label htmlFor="heroGuestName" className="text-xs font-bold text-cyan-300 whitespace-nowrap">
+                  ✨ Test it out! Type YOUR name here:
+                </label>
+                <input
+                  id="heroGuestName"
+                  name="heroGuestName"
+                  type="text"
+                  defaultValue={user === 'Portfolio Visitor' ? '' : (user || '')}
+                  key={user || 'default'}
+                  placeholder="e.g. Sarah Connor"
+                  className="bg-slate-900 border border-slate-600 focus:border-cyan-400 rounded-lg px-2.5 py-1 text-xs text-white font-semibold w-40 sm:w-48 focus:outline-none"
+                />
+                <button
+                  type="submit"
+                  className="px-3 py-1 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-slate-950 font-extrabold text-xs transition cursor-pointer shadow-sm"
+                >
+                  Apply Live
+                </button>
+              </form>
+            ) : (
+              <div className="flex flex-wrap items-center gap-2.5 bg-slate-950/90 border border-emerald-500/40 rounded-xl px-3 py-1.5 text-xs">
+                <span className="font-bold text-emerald-300">🚀 Quick Start:</span>
+                <button
+                  type="button"
+                  onClick={() => setIsImportModalOpen(true)}
+                  className="px-2.5 py-0.5 rounded-lg bg-emerald-600/25 hover:bg-emerald-600/40 text-emerald-200 border border-emerald-500/40 font-semibold transition cursor-pointer"
+                >
+                  1. Enter / Import Your Resume
+                </button>
+                <span className="text-slate-400">→</span>
+                <span className="text-slate-200 font-medium">
+                  2. Paste any job posting in <strong>Target Opportunity</strong> below to tailor!
+                </span>
+                <span className="text-[11px] text-amber-300/90 bg-amber-950/50 border border-amber-500/30 px-2 py-0.5 rounded-md">
+                  🔮 Coming Soon: Google Sign-In to save your resumes &amp; API key across sessions
+                </span>
+              </div>
+            )}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              onClick={() => {
+
+                setByokInput(guestGeminiKey);
+                setIsByokModalOpen(true);
+              }}
+              className="px-3 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-semibold transition cursor-pointer"
+            >
+              {guestGeminiKey ? 'Manage Free API Key' : 'Unlock Live AI (Free Google Key)'}
+            </button>
+
+            {guestGeminiKey && (
+              <button
+                onClick={() => {
+                  sessionStorage.removeItem('omnibase_guest_gemini_key');
+                  setGuestGeminiKey('');
+                  showToast('Visitor API key cleared from session.');
+                }}
+                className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 transition cursor-pointer"
+              >
+                Clear Key
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+
       <main className="flex-1 pb-16">
+
         <ErrorBoundary fallbackTitle="OmniBase View Notice">
           {activeTab === 'master' && (
             <MasterDossier
@@ -799,6 +1066,8 @@ showToast(`Successfully ingested job (${budgetLabel} format)!`);
             <TailorStudio
               masterResume={masterResume!}
               tailoredResume={currentTailored}
+              getApiHeaders={getApiHeaders}
+
               onSetTailoredResume={(res) => setCurrentTailored(res)}
               onApplyHarvestItem={handleApplyHarvestItem}
               onApplyAllHarvest={handleApplyAllHarvest}
@@ -832,6 +1101,7 @@ showToast(`Successfully ingested job (${budgetLabel} format)!`);
               onUpdateMaster={handleUpdateMaster}
               onShowToast={showToast}
               user={user}
+              getApiHeaders={getApiHeaders}
             />
           )}
 
@@ -885,6 +1155,7 @@ showToast(`Successfully ingested job (${budgetLabel} format)!`);
         isOpen={isImportModalOpen}
         onClose={() => setIsImportModalOpen(false)}
         onImportMaster={handleImportMaster}
+        getApiHeaders={getApiHeaders}
       />
 
       <DirectoryGuideModal
@@ -904,8 +1175,244 @@ showToast(`Successfully ingested job (${budgetLabel} format)!`);
         isDemoMode={isDemoMode}
       />
 
+      <footer className="no-print border-t border-slate-800/80 bg-slate-950 py-4 px-6 text-center text-[11px] text-slate-500">
+        © {new Date().getFullYear()} <span className="text-slate-300 font-semibold">Luke Frohling</span> • OmniBase Resume Engine • All Rights Reserved
+      </footer>
+
+      {isByokModalOpen && (
+        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+          <div className="bg-slate-900 border border-slate-700 rounded-2xl max-w-lg w-full p-6 space-y-4 shadow-2xl my-auto">
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <h3 className="text-base font-bold text-white">Unlock Live AI with Your Free Google Key</h3>
+                <p className="text-[11px] text-slate-400 mt-0.5">
+                  Takes ~30 seconds • Free Google tier • No credit card required.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsByokModalOpen(false)}
+                className="text-slate-400 hover:text-white text-xs px-2 py-1 rounded bg-slate-800 cursor-pointer"
+              >
+                ✕
+              </button>
+            </div>
+
+            {/* STEP 1 */}
+            <div className="bg-slate-950 border border-slate-800 rounded-xl p-3.5 space-y-2 text-xs text-slate-300">
+              <div className="font-bold text-white">Step 1: Open Google AI Studio</div>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const keyUrl = 'https://' + ['aistudio', 'google', 'com'].join('.') + '/apikey';
+                    window.open(keyUrl, 'GoogleAIStudioKey', 'width=780,height=680,left=620,top=80,noopener,noreferrer');
+                  }}
+                  className="py-1.5 px-3 rounded-lg bg-indigo-600/25 hover:bg-indigo-600/35 text-cyan-300 font-semibold border border-indigo-500/40 transition cursor-pointer"
+                >
+                  Open Google AI Studio Popup ↗
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setByokHelpOpen((p) => ({ ...p, 1: !p[1] }))}
+                  className="text-[11px] text-indigo-400 hover:text-indigo-300 underline cursor-pointer"
+                >
+                  {byokHelpOpen[1] ? '(Hide why ▲)' : '(Why? ▼)'}
+                </button>
+              </div>
+              {byokHelpOpen[1] && (
+                <p className="text-[11px] text-slate-400 bg-slate-900 border border-slate-800 rounded-lg p-2.5 leading-relaxed">
+                  <strong>Why &amp; what this does:</strong> Google AI Studio issues a free Gemini API key linked to your Google account so OmniBase can run real AI resume parsing and job tailoring for you without using the site owner&apos;s private quota. Opening in a popup keeps these steps visible beside Google&apos;s window.
+                </p>
+              )}
+            </div>
+
+            {/* STEP 2 */}
+            <div className="bg-slate-950 border border-slate-800 rounded-xl p-3.5 space-y-2 text-xs text-slate-300">
+              <div className="font-bold text-white">Step 2: Create &amp; Name Your Key + Project</div>
+              <ul className="space-y-1.5 text-[11px] text-slate-300">
+                <li>1. Click <strong>Create API key</strong> in Google AI Studio.</li>
+                <li className="flex flex-wrap items-center gap-1.5">
+                  <span>2. Name the key: <code className="text-amber-300 bg-slate-900 px-1.5 py-0.5 rounded">OmniBase Resume Demo</code></span>
+                  <button
+                    type="button"
+                    onClick={() => setByokHelpOpen((p) => ({ ...p, 2: !p[2] }))}
+                    className="text-indigo-400 hover:text-indigo-300 underline cursor-pointer"
+                  >
+                    {byokHelpOpen[2] ? '(Hide why ▲)' : '(Why name them? ▼)'}
+                  </button>
+                </li>
+                <li>3. Select or create project directory: <code className="text-emerald-300 bg-slate-900 px-1.5 py-0.5 rounded">OmniBase-Sandbox</code></li>
+                <li>4. Click <strong>Copy key</strong> (starts with <code className="text-cyan-300">AQ.</code> or <code className="text-cyan-300">AIza</code>).</li>
+              </ul>
+              {byokHelpOpen[2] && (
+                <p className="text-[11px] text-slate-400 bg-slate-900 border border-slate-800 rounded-lg p-2.5 leading-relaxed">
+                  <strong>Why &amp; what this does:</strong> Giving your key and project directory recognizable names ensures you can easily identify, audit, or delete them later inside your Google AI Studio dashboard instead of seeing an anonymous &ldquo;Temporary Key&rdquo;.
+                </p>
+              )}
+            </div>
+
+            {/* STEP 3 */}
+            <div className="bg-slate-950 border border-slate-800 rounded-xl p-3.5 space-y-2 text-xs text-slate-300">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <label className="font-bold text-white">Step 3: Paste Your Gemini API Key Below</label>
+                <button
+                  type="button"
+                  onClick={() => setByokHelpOpen((p) => ({ ...p, 3: !p[3] }))}
+                  className="text-[11px] text-indigo-400 hover:text-indigo-300 underline cursor-pointer"
+                >
+                  {byokHelpOpen[3] ? '(Hide details ▲)' : '(What happens when I activate? ▼)'}
+                </button>
+              </div>
+              {byokHelpOpen[3] && (
+                <p className="text-[11px] text-slate-400 bg-slate-900 border border-slate-800 rounded-lg p-2.5 leading-relaxed">
+                  <strong>What this does:</strong> Unlocks real Gemini AI across Job Ingestion, Resume Tailoring, and ATS Analysis for your active session—turning the top status bar green (<strong>Live AI Active</strong>).
+                </p>
+              )}
+              <input
+                type="password"
+                value={byokInput}
+                onChange={(e) => setByokInput(e.target.value)}
+                placeholder="Paste key starting with AQ. or AIza..."
+                className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white font-mono focus:outline-none focus:border-indigo-500"
+              />
+            </div>
+
+            {/* SECURITY & KEY RECOVERY ASSURANCE */}
+            <div className="bg-emerald-950/30 border border-emerald-500/30 rounded-xl p-3.5 space-y-1.5 text-[11px] text-emerald-100/90">
+              <div className="font-bold text-emerald-300 flex items-center gap-1.5">
+                <span>🔒 Security &amp; Where to Find Your Key Later</span>
+              </div>
+              <p className="leading-relaxed">
+                <strong>Zero Server Storage:</strong> We <strong>never</strong> save, log, or store your API key on our servers or database. It is held strictly in your browser&apos;s temporary <code className="text-emerald-300">sessionStorage</code> and is permanently erased the moment you close this browser tab.
+              </p>
+              <p className="leading-relaxed">
+
+                <strong>Finding or Revoking Your Key Later:</strong> Open{' '}
+                <button
+                  type="button"
+                  onClick={() => {
+                    const studioHome = 'https://' + ['aistudio', 'google', 'com'].join('.');
+                    window.open(studioHome, '_blank', 'noopener,noreferrer');
+                  }}
+                  className="text-cyan-300 underline hover:text-cyan-200 cursor-pointer"
+                >
+                  Google AI Studio ↗
+                </button>
+                , click <strong>Get API key</strong> in the left menu, and filter by project <code className="text-emerald-300">OmniBase-Sandbox</code> to view, copy, or delete <code className="text-amber-300">OmniBase Resume Demo</code> anytime.
+
+              </p>
+            </div>
+
+            <div className="flex items-center justify-end gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => setIsByokModalOpen(false)}
+                className="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs text-slate-300 cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const trimmed = byokInput.trim();
+                  const isValid = (trimmed.startsWith('AQ.') || trimmed.startsWith('AIza')) && trimmed.length >= 30;
+                  if (!isValid) {
+                    showToast('Please paste a valid Google Gemini API key (starts with AQ. or AIza...).');
+                    return;
+                  }
+                  sessionStorage.setItem('omnibase_guest_gemini_key', trimmed);
+                  setGuestGeminiKey(trimmed);
+                  setIsByokModalOpen(false);
+                  showToast('Live AI unlocked! Top bar is now green (Live AI Active).');
+                }}
+                className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-xs font-semibold text-white cursor-pointer"
+              >
+                Activate Live AI
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {unregisteredGoogleModal.open && (
+        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+          <div className="bg-slate-900 border border-amber-500/40 rounded-2xl max-w-lg w-full p-6 space-y-4 shadow-2xl my-auto">
+            <div className="flex items-center gap-2.5">
+              <span className="px-2.5 py-1 rounded-md bg-amber-500/20 border border-amber-400/40 text-amber-300 font-extrabold uppercase tracking-wider text-[10px]">
+                Registration Notice
+              </span>
+              <h3 className="text-base font-bold text-white">New Registrations Are Currently Closed</h3>
+            </div>
+
+            <p className="text-xs text-slate-300 leading-relaxed">
+              Hi <strong className="text-white">{unregisteredGoogleModal.guestName}</strong> — new user account registrations are currently closed while OmniBase is in private preview. Signing in with an unregistered Google account does not grant access beyond the standard <strong>Demo Sandbox</strong> (or <strong>Free Visitor BYOK</strong> mode).
+            </p>
+
+            <div className="bg-emerald-950/30 border border-emerald-500/30 rounded-xl p-3.5 space-y-1.5 text-[11px] text-emerald-100/90">
+              <div className="font-bold text-emerald-300">🔒 Zero Credential Retention &amp; Browser Session Note</div>
+              <p className="leading-relaxed">
+                We <strong>do not store or retain</strong> your Google login, email, or credentials in our database, and your OmniBase session has been signed out.
+              </p>
+              <p className="leading-relaxed text-emerald-200/80">
+                <strong>Note on Browser Google Cookies:</strong> Signing out of OmniBase does not log you out of Google itself (e.g., Gmail or Drive) in your browser—if you are on a shared device, remember to sign out of Google directly.
+              </p>
+            </div>
+
+            <div className="bg-slate-950 border border-slate-800 rounded-xl p-3.5 space-y-1.5 text-[11px] text-slate-300">
+              <div className="font-bold text-white">How to Remove This App From Your Google Account&apos;s Trusted List:</div>
+              <ol className="list-decimal list-inside space-y-1 text-slate-400">
+                <li>
+                  Open your{' '}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const permsUrl = 'https://' + ['myaccount', 'google', 'com'].join('.') + '/permissions';
+                      window.open(permsUrl, '_blank', 'noopener,noreferrer');
+                    }}
+                    className="text-cyan-300 underline hover:text-cyan-200 cursor-pointer"
+                  >
+                    Google Account Third-Party Connections ↗
+                  </button>
+                  .
+                </li>
+                <li>Select this application from your list of connected apps &amp; services.</li>
+                <li>Click <strong>Delete all connections you have with this app</strong> and confirm.</li>
+              </ol>
+            </div>
+
+
+            <div className="pt-2 border-t border-slate-800 space-y-2.5">
+              <p className="text-[11px] text-amber-200/90 text-right">
+                Clicking <strong>&ldquo;I Understand&rdquo;</strong> will also sign you out of your Google Account session in OmniBase before opening the Demo Sandbox.
+              </p>
+              <div className="flex justify-end">
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const nameToUse = unregisteredGoogleModal.guestName;
+                    await auth.signOut();
+                    Object.keys(localStorage).forEach((k) => {
+                      if (k.startsWith('firebase:')) localStorage.removeItem(k);
+                    });
+                    setUnregisteredGoogleModal({ open: false, guestName: 'Portfolio Visitor' });
+                    handleLogin(nameToUse, true);
+                  }}
+                  className="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-xs font-bold text-white shadow-lg shadow-indigo-600/30 transition cursor-pointer"
+                >
+                  I Understand — Sign Out &amp; Continue to Demo Sandbox
+                </button>
+              </div>
+            </div>
+
+          </div>
+        </div>
+      )}
+
       {toastMessage && (
+
         <div className="no-print fixed bottom-6 right-6 z-50 bg-slate-900 border border-indigo-500/40 text-white px-4 py-3 rounded-xl shadow-2xl flex items-center gap-3 animate-in fade-in slide-in-from-bottom-2">
+
           <CheckCircle className="w-5 h-5 text-emerald-400 shrink-0" />
           <span className="text-xs font-semibold">{toastMessage}</span>
         </div>

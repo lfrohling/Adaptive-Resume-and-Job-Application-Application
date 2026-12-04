@@ -1,3 +1,9 @@
+/**
+ * File: src/main.tsx
+ * Description: React entry point mounting the root application and fetch interceptor.
+ * Author: Luke Frohling
+ */
+
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './App.tsx';

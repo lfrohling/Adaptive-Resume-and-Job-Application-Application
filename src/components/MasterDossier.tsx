@@ -570,11 +570,23 @@ export const MasterDossier: React.FC<MasterDossierProps> = ({
 
   const handleStartEditProject = (p: ProjectItem) => {
     setEditingProjectId(p.id);
-    setProjectDraft({ ...p });
+    setProjectDraft({ ...p, bullets: [...(p.bullets || [])] });
     setProjectEditTechInput((p.technologies || []).join(', '));
+    setProjectEditBulletInput('');
+  };
+
+  const handleMoveProject = (index: number, direction: 'up' | 'down') => {
+    const targetIndex = direction === 'up' ? index - 1 : index + 1;
+    const currentList = [...(masterResume.projects || [])];
+    if (targetIndex < 0 || targetIndex >= currentList.length) return;
+    const [moved] = currentList.splice(index, 1);
+    currentList.splice(targetIndex, 0, moved);
+    handleUpdateMaster({ ...masterResume, projects: currentList });
+    onShowToast(`Moved "${moved.name}" ${direction}.`);
   };
 
   const handleDeleteProject = (id: string) => {
+
     if (window.confirm('Delete this project from your showcase?')) {
       const updated = {
         ...masterResume,
@@ -1748,7 +1760,7 @@ export const MasterDossier: React.FC<MasterDossierProps> = ({
                 <div className="pt-2 flex items-center gap-2">
                   <input
                     type="text"
-                    placeholder={`Add skill to ${cat.category}...`}
+                    placeholder={`Add skills to ${cat.category} (separate multiple with ; )...`}
                     onKeyDown={(e) => {
                       if (e.key === 'Enter') {
                         handleAddSkillToCategory(cat.id, (e.target as HTMLInputElement).value);
@@ -1757,8 +1769,9 @@ export const MasterDossier: React.FC<MasterDossierProps> = ({
                     }}
                     className="flex-1 bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-200 placeholder-slate-600 focus:outline-none focus:border-indigo-500"
                   />
-                  <span className="text-[10px] text-slate-500">Press Enter</span>
+                  <span className="text-[10px] text-slate-500 whitespace-nowrap">Use ; &amp; Enter</span>
                 </div>
+
               </div>
             ))}
           </div>
@@ -1915,6 +1928,7 @@ export const MasterDossier: React.FC<MasterDossierProps> = ({
 
                   <div>
                     <label className="text-xs text-slate-400 block mb-1">Technologies / Stack (comma separated)</label>
+
                     <input
                       type="text"
                       value={projectTechInput}
@@ -2002,7 +2016,8 @@ export const MasterDossier: React.FC<MasterDossierProps> = ({
             </div>
           )}
 
-          {masterResume.projects.map((proj) => {
+          {masterResume.projects.map((proj, projIdx) => {
+
             const isEditing = editingProjectId === proj.id;
 
             if (isEditing) {
@@ -2077,6 +2092,60 @@ export const MasterDossier: React.FC<MasterDossierProps> = ({
                     />
                   </div>
 
+                  <div>
+                    <label className="text-xs text-slate-400 block mb-1">Bullet Points (Editable)</label>
+                    <div className="space-y-2 mb-2">
+                      {(projectDraft.bullets || []).map((b, bIdx) => (
+                        <div key={b.id || bIdx} className="flex items-start gap-2">
+                          <textarea
+                            rows={2}
+                            value={b.text}
+                            onChange={(e) => {
+                              const next = [...(projectDraft.bullets || [])];
+                              next[bIdx] = { ...next[bIdx], text: e.target.value };
+                              setProjectDraft({ ...projectDraft, bullets: next });
+                            }}
+                            className="flex-1 bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-white"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => setProjectDraft({ ...projectDraft, bullets: (projectDraft.bullets || []).filter((_, i) => i !== bIdx) })}
+                            className="p-1.5 text-rose-400 bg-slate-950 border border-slate-800 rounded-lg"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                    <div className="flex gap-2">
+                      <input
+                        type="text"
+                        value={projectEditBulletInput}
+                        onChange={(e) => setProjectEditBulletInput(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' && projectEditBulletInput.trim()) {
+                            e.preventDefault();
+                            setProjectDraft({ ...projectDraft, bullets: [...(projectDraft.bullets || []), { id: `pb-${Date.now()}`, text: projectEditBulletInput.trim() }] });
+                            setProjectEditBulletInput('');
+                          }
+                        }}
+                        placeholder="Add new bullet point and press Enter..."
+                        className="flex-1 bg-slate-950 border border-slate-800 rounded-lg px-3 py-1.5 text-xs text-white"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (!projectEditBulletInput.trim()) return;
+                          setProjectDraft({ ...projectDraft, bullets: [...(projectDraft.bullets || []), { id: `pb-${Date.now()}`, text: projectEditBulletInput.trim() }] });
+                          setProjectEditBulletInput('');
+                        }}
+                        className="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-white rounded-lg text-xs font-medium cursor-pointer"
+                      >
+                        Add Bullet
+                      </button>
+                    </div>
+                  </div>
+
                   <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-800">
                     <button
                       type="button"
@@ -2133,7 +2202,26 @@ export const MasterDossier: React.FC<MasterDossierProps> = ({
                       )}
                     </div>
                   </div>
+
                   <div className="flex items-center gap-1.5 shrink-0 ml-2">
+                    <button
+                      type="button"
+                      disabled={projIdx === 0}
+                      onClick={() => handleMoveProject(projIdx, 'up')}
+                      className="p-1 text-slate-400 hover:text-cyan-300 disabled:opacity-25 transition cursor-pointer"
+                      title="Move project up"
+                    >
+                      <ChevronUp className="w-4 h-4" />
+                    </button>
+                    <button
+                      type="button"
+                      disabled={projIdx === masterResume.projects.length - 1}
+                      onClick={() => handleMoveProject(projIdx, 'down')}
+                      className="p-1 text-slate-400 hover:text-cyan-300 disabled:opacity-25 transition cursor-pointer"
+                      title="Move project down"
+                    >
+                      <ChevronDown className="w-4 h-4" />
+                    </button>
                     <button
                       type="button"
                       onClick={() => handleToggleVisibility('projects', proj.id)}
@@ -2142,6 +2230,7 @@ export const MasterDossier: React.FC<MasterDossierProps> = ({
                     >
                       {proj.hidden ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                     </button>
+
                     <button
                       type="button"
                       onClick={() => handleStartEditProject(proj)}

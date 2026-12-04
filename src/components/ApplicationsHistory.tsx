@@ -1,3 +1,9 @@
+/**
+ * File: src/components/ApplicationsHistory.tsx
+ * Description: Displays history of tailored applications and generated resumes.
+ * Author: Luke Frohling
+ */
+
 import React, { useState } from 'react';
 import { History, Target, Trash2, ExternalLink, Calendar, Printer, Building, X } from 'lucide-react';
 import { TailoredResume } from '../types/resume';

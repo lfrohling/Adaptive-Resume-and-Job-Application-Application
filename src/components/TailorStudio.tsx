@@ -35,8 +35,10 @@ interface TailorStudioProps {
   jobParseError: string | null;
   history: TailoredResume[];
   onSelectHistoryJob: (job: TailoredResume) => void;
+
   defaultActiveView?: 'resume' | 'coverletter' | 'qanda' | 'suggestions';
   onSaveQA: (pairs: { id: string; question: string; answer: string }[]) => void;
+  getApiHeaders?: () => Promise<Record<string, string>>;
 }
 
 export const TailorStudio: React.FC<TailorStudioProps> = ({
@@ -54,7 +56,9 @@ export const TailorStudio: React.FC<TailorStudioProps> = ({
   onSelectHistoryJob,
   defaultActiveView = 'resume',
   onSaveQA,
+  getApiHeaders,
 }) => {
+
   const [controls, setControls] = useState<{
     resume: { pageBudget: number; emphasis: string; obscureOldDates: boolean };
     coverletter: { pageBudget: number; emphasis: string; obscureOldDates: boolean };
@@ -235,10 +239,12 @@ export const TailorStudio: React.FC<TailorStudioProps> = ({
       const timeoutId = setTimeout(() => controller.abort(), 60000);
 
       try {
+        const headers = getApiHeaders ? await getApiHeaders() : { 'Content-Type': 'application/json' };
         const res = await fetch('/api/gemini/tailor-resume', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers,
           signal: controller.signal,
+
           body: JSON.stringify({
             masterResume,
             jobPosting: effectiveJD.slice(0, 3500),
@@ -592,7 +598,9 @@ export const TailorStudio: React.FC<TailorStudioProps> = ({
 
           {tailoredResume ? (
             <>
-              {activeView === 'qanda' && <QAStudio tailoredResume={tailoredResume} onSave={onSaveQA} />}
+
+              {activeView === 'qanda' && <QAStudio tailoredResume={tailoredResume} onSave={onSaveQA} getApiHeaders={getApiHeaders} />}
+
 
               {activeView === 'suggestions' && (
                 <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-6">

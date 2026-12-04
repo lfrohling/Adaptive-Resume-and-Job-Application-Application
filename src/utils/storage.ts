@@ -1,3 +1,9 @@
+/**
+ * File: src/utils/storage.ts
+ * Description: Storage utility managing local JSON and file exports for resumes and cover letters.
+ * Author: Luke Frohling
+ */
+
 import { MasterResume, TailoredResume } from '../types/resume';
 import { INITIAL_SAMPLE_MASTER_RESUME } from '../services/sampleData';
 

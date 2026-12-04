@@ -1,3 +1,9 @@
+/**
+ * File: src/services/sampleData.ts
+ * Description: Provides default sample master resume datasets and career templates.
+ * Author: Luke Frohling
+ */
+
 import { MasterResume } from '../types/resume';
 
 export const PURE_USER_MASTER_RESUME: MasterResume = {

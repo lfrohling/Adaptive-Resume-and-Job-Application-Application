@@ -35,6 +35,7 @@ interface MasterAuditProps {
   onUpdateMaster: (updated: MasterResume) => void;
   onShowToast?: (msg: string) => void;
   user: string | null;
+  getApiHeaders?: () => Promise<Record<string, string>>;
 }
 
 // Client Helper to format any MasterResume JSON to a beautiful plain text / machine readable layout
@@ -153,7 +154,8 @@ function formatSnapshotAsPlainText(resume: any): string {
   return lines.join('\n');
 }
 
-export const MasterAudit: React.FC<MasterAuditProps> = ({ masterResume, onUpdateMaster, onShowToast, user }) => {
+export const MasterAudit: React.FC<MasterAuditProps> = ({ masterResume, onUpdateMaster, onShowToast, user, getApiHeaders }) => {
+
   const [isAuditing, setIsAuditing] = useState(false);
   const [auditReport, setAuditReport] = useState<any>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -325,9 +327,12 @@ export const MasterAudit: React.FC<MasterAuditProps> = ({ masterResume, onUpdate
     setIsAuditing(true);
     setErrorMsg(null);
     try {
+
+      const headers = getApiHeaders ? await getApiHeaders() : { 'Content-Type': 'application/json' };
       const res = await fetch('/api/gemini/audit-master', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers,
+
         body: JSON.stringify({ 
           masterResume,
           model: localStorage.getItem('omibase_gemini_model') || 'gemini-3.1-flash-lite'

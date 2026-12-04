@@ -1,3 +1,9 @@
+/**
+ * File: src/services/firebaseDb.ts
+ * Description: Firebase Firestore database service for persisting master and tailored resumes.
+ * Author: Luke Frohling
+ */
+
 import { db } from '../firebase';
 import { doc, getDoc, setDoc, collection, getDocs, deleteDoc, query } from 'firebase/firestore';
 import { MasterResume, TailoredResume } from '../types/resume';

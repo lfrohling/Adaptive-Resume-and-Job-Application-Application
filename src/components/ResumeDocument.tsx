@@ -840,7 +840,7 @@ const generatePdf = () => {
                 ...(licenses.length > 0
                   ? [
                       sectionHeader('Licenses & Accreditations'),
-                      ...licenses.map((l) => {
+                      ...licenses.map((l: any) => {
                         const safeLicDate = formatSingleDateSafe(l.date);
                         return new Paragraph({
                           children: [
@@ -1220,7 +1220,7 @@ const generatePdf = () => {
                 <section className="col-span-full mt-2">
                   <h2 className={themeClasses.sectionTitle}>Licenses & Accreditations</h2>
                   <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
-                    {licenses.map((lic, lIdx) => {
+                    {licenses.map((lic: any, lIdx: number) => {
                       const safeLicDate = formatSingleDateSafe(lic.date);
                       return (
                         <div key={lIdx} className="p-2.5 border border-slate-200 rounded-lg flex flex-col mb-3">

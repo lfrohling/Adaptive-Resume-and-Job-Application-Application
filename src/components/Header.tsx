@@ -38,8 +38,12 @@ interface HeaderProps {
   history?: TailoredResume[];
   onSelectResume?: (res: TailoredResume) => void;
   setActiveTailorView?: (view: 'resume' | 'coverletter' | 'qanda' | 'suggestions') => void;
+
   onSync: () => void;
   isDemoMode?: boolean;
+  hasGuestKey?: boolean;
+  guestName?: string | null;
+  onChangeGuestName?: (newName: string) => void;
   onShowToast: (msg: string) => void;
 }
 
@@ -54,8 +58,18 @@ export const Header: React.FC<HeaderProps> = ({
   setActiveTailorView,
   onSync,
   isDemoMode,
+  hasGuestKey,
+  guestName,
+  onChangeGuestName,
   onShowToast,
 }) => {
+  const [isEditingName, setIsEditingName] = useState(false);
+  const [draftName, setDraftName] = useState(guestName || '');
+
+  useEffect(() => {
+    setDraftName(guestName || '');
+  }, [guestName]);
+
   const totalBullets = masterResume?.experiences?.reduce((acc, curr) => acc + curr.bullets.length, 0) || 0;
   const totalSkills = masterResume?.skillCategories?.reduce((acc, curr) => acc + curr.skills.length, 0) || 0;
 
@@ -114,27 +128,97 @@ export const Header: React.FC<HeaderProps> = ({
             <div>
               <div className="flex items-center gap-1.5 sm:gap-2">
                 <span className="font-bold text-white text-xs sm:text-base tracking-tight">OmniBase</span>
+
                 <span className="text-[9px] font-semibold uppercase tracking-wider bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 px-1.5 py-0.5 rounded-full">
                   Resume
                 </span>
+
+                {isDemoMode && (
+                  <span className={`inline-flex items-center gap-1 text-[9px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full border ${
+                    hasGuestKey
+                      ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40'
+                      : 'bg-amber-500/20 text-amber-300 border-amber-500/40'
+                  }`}>
+                    <span className={`w-1.5 h-1.5 rounded-full animate-pulse ${hasGuestKey ? 'bg-emerald-400' : 'bg-amber-400'}`} />
+                    {hasGuestKey ? 'Live AI Unlocked' : 'Demo Sandbox'}
+                  </span>
+                )}
               </div>
-              <p className="text-[10px] sm:text-xs text-slate-400 hidden xs:block">
-                {masterResume?.experiences?.length || 0} Roles • {totalBullets} Bullets
-              </p>
+
+              {isDemoMode && !hasGuestKey && onChangeGuestName ? (
+                <div className="mt-0.5 flex items-center gap-1.5 text-[10px] sm:text-xs">
+
+                  {isEditingName ? (
+                    <form
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        if (draftName.trim()) {
+                          onChangeGuestName(draftName.trim());
+                        }
+                        setIsEditingName(false);
+                      }}
+                      className="flex items-center gap-1"
+                    >
+                      <input
+                        type="text"
+                        value={draftName}
+                        onChange={(e) => setDraftName(e.target.value)}
+                        placeholder="Type your full name..."
+                        autoFocus
+                        className="bg-slate-950 border border-indigo-500 rounded px-2 py-0.5 text-[11px] text-white w-36 sm:w-44 focus:outline-none"
+                      />
+                      <button
+                        type="submit"
+                        className="px-2 py-0.5 rounded bg-indigo-600 hover:bg-indigo-500 text-white text-[10px] font-bold cursor-pointer"
+                      >
+                        Apply
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setIsEditingName(false)}
+                        className="px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 text-[10px] cursor-pointer"
+                      >
+                        ✕
+                      </button>
+                    </form>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setDraftName(guestName || '');
+                        setIsEditingName(true);
+                      }}
+                      className="text-slate-300 hover:text-white flex items-center gap-1 bg-slate-800/80 hover:bg-slate-800 px-2 py-0.5 rounded border border-slate-700/80 transition cursor-pointer"
+                      title="Click to type your name and dynamically update the resume"
+                    >
+                      <span>Resume Name: <strong className="text-cyan-300">{guestName || 'Portfolio Visitor'}</strong></span>
+                      <span className="text-[10px] text-indigo-400 font-semibold">(Edit ✎)</span>
+                    </button>
+                  )}
+                </div>
+              ) : (
+                <p className="text-[10px] sm:text-xs text-slate-400 hidden xs:block">
+                  {masterResume?.experiences?.length || 0} Roles • {totalBullets} Bullets
+                </p>
+              )}
+
             </div>
           </div>
 
-          {/* Right quick actions - highly responsive padding, gap, and text hiding */}
-          <div className="flex items-center gap-1 sm:gap-1.5 md:gap-2 max-w-full overflow-x-auto py-1 scrollbar-none">
+
+          {/* Right quick actions */}
+          <div className="flex items-center gap-1.5 sm:gap-2 py-1 shrink-0">
             
-            <button
-              onClick={() => onSync()}
-              className="flex items-center gap-1 px-2.5 py-1.5 bg-indigo-950/40 hover:bg-indigo-900/60 text-indigo-300 hover:text-indigo-200 rounded-lg text-xs font-bold border border-indigo-500/30 transition shadow-sm cursor-pointer shrink-0"
-              title="Manually sync and create snapshot"
-            >
-              <RefreshCw className="w-3.5 h-3.5 text-indigo-400" />
-              <span className="hidden sm:inline">Manual Sync</span>
-            </button>
+            {!isDemoMode && (
+              <button
+                onClick={() => onSync()}
+                className="flex items-center gap-1 px-2.5 py-1.5 bg-indigo-950/40 hover:bg-indigo-900/60 text-indigo-300 hover:text-indigo-200 rounded-lg text-xs font-bold border border-indigo-500/30 transition shadow-sm cursor-pointer shrink-0"
+                title="Manually sync and create snapshot"
+              >
+                <RefreshCw className="w-3.5 h-3.5 text-indigo-400" />
+                <span className="hidden md:inline">Manual Sync</span>
+              </button>
+            )}
 
             <button
               onClick={async () => {
@@ -142,41 +226,48 @@ export const Header: React.FC<HeaderProps> = ({
                   localStorage.clear();
                   window.location.href = '/';
               }}
-              className="flex items-center gap-1 px-2.5 py-1.5 bg-rose-950/40 hover:bg-rose-900/60 text-rose-300 hover:text-rose-200 rounded-lg text-xs font-bold border border-rose-500/30 transition shadow-sm cursor-pointer shrink-0"
-              title="Logout and change user"
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold border transition shadow-sm cursor-pointer shrink-0 ${
+                isDemoMode
+                  ? 'bg-emerald-950/50 hover:bg-emerald-900/60 text-emerald-300 hover:text-emerald-200 border-emerald-500/40'
+                  : 'bg-rose-950/60 hover:bg-rose-900/80 text-rose-200 hover:text-white border-rose-500/50'
+              }`}
+              title={isDemoMode ? (hasGuestKey ? 'Sign out and clear session' : 'Sign in with your Google Account') : 'Logout of your Google Account'}
             >
-              <RefreshCw className="w-3.5 h-3.5 text-rose-400" />
-              <span className="hidden sm:inline">Logout</span>
+              <RefreshCw className={`w-3.5 h-3.5 ${isDemoMode ? 'text-emerald-400' : 'text-rose-300'}`} />
+              <span>
+                {isDemoMode
+                  ? hasGuestKey
+                    ? 'Sign Out'
+                    : 'Sign in With Google Account'
+                  : 'Logout'}
+              </span>
             </button>
 
-
-            <button
-              onClick={() => {
-                if (isDemoMode) {
-                  onShowToast('A text file would be downloaded here for authorised users');
-                  return;
-                }
-                const entries = getLogs();
-                const header = `DIAGNOSTIC LOGS EXPORT (${new Date().toLocaleString()})\n${'='.repeat(70)}\n\n`;
-                const body = entries.length === 0
-                  ? 'No errors or warnings recorded.'
-                  : entries.map(e => `[${e.timestamp}] [${e.type.toUpperCase()}] ${e.message}`).join('\n');
-                const blob = new Blob([header + body], { type: 'text/plain;charset=utf-8' });
-                const url = URL.createObjectURL(blob);
-                const a = document.createElement('a');
-                a.href = url;
-                a.download = `app_logs_${new Date().toISOString().slice(0, 10)}.txt`;
-                a.click();
-                URL.revokeObjectURL(url);
-              }}
-
-              className="flex items-center gap-1 px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 hover:text-white rounded-lg text-xs font-medium border border-slate-700 transition shadow-sm cursor-pointer shrink-0"
-              title="Download application logs"
-            >
-              <FileText className="w-3.5 h-3.5 text-amber-400" />
-              <span className="hidden sm:inline">Logs</span>
-            </button>
+            {!isDemoMode && (
+              <button
+                onClick={() => {
+                  const entries = getLogs();
+                  const header = `DIAGNOSTIC LOGS EXPORT (${new Date().toLocaleString()})\n${'='.repeat(70)}\n\n`;
+                  const body = entries.length === 0
+                    ? 'No errors or warnings recorded.'
+                    : entries.map(e => `[${e.timestamp}] [${e.type.toUpperCase()}] ${e.message}`).join('\n');
+                  const blob = new Blob([header + body], { type: 'text/plain;charset=utf-8' });
+                  const url = URL.createObjectURL(blob);
+                  const a = document.createElement('a');
+                  a.href = url;
+                  a.download = `app_logs_${new Date().toISOString().slice(0, 10)}.txt`;
+                  a.click();
+                  URL.revokeObjectURL(url);
+                }}
+                className="flex items-center gap-1 px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 hover:text-white rounded-lg text-xs font-medium border border-slate-700 transition shadow-sm cursor-pointer shrink-0"
+                title="Download application logs"
+              >
+                <FileText className="w-3.5 h-3.5 text-amber-400" />
+                <span className="hidden sm:inline">Logs</span>
+              </button>
+            )}
           </div>
+
         </div>
 
         <div className="flex items-center gap-4 py-2 border-t border-slate-800/60">

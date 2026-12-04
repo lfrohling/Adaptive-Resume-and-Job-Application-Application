@@ -1,3 +1,9 @@
+/**
+ * File: src/components/TodoList.tsx
+ * Description: Interactive checklist and task tracker component for job applications and resume preparation.
+ * Author: Luke Frohling
+ */
+
 import React, { useState } from 'react';
 import { 
   ListChecks, 

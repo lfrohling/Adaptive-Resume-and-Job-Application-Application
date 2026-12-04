@@ -1,6 +1,7 @@
 /**
- * Robust input sanitization utility to prevent XSS and malicious code injection
- * across all job ingestion, file imports, pasted text, and URL inputs.
+ * File: src/utils/sanitizer.ts
+ * Description: Robust input sanitization utility to prevent XSS across job ingestion and pasted text.
+ * Author: Luke Frohling
  */
 
 export function sanitizeText(input: string): string {

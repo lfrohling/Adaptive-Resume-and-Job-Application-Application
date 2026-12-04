@@ -1,3 +1,9 @@
+/**
+ * File: src/components/DirectoryGuideModal.tsx
+ * Description: Modal guide providing instructions on local directory structure and file system access.
+ * Author: Luke Frohling
+ */
+
 import React, { useState } from 'react';
 import { Folder, X, Check, Copy, HardDrive, AlertCircle, ArrowRight, ShieldAlert, Sparkles } from 'lucide-react';
 

@@ -1,3 +1,9 @@
+/**
+ * File: src/components/ImportExportModal.tsx
+ * Description: Modal component handling resume data import and export functionality.
+ * Author: Luke Frohling
+ */
+
 import React, { useState } from 'react';
 import { X, Upload, Sparkles, FileText, AlertCircle, Loader2, Check } from 'lucide-react';
 import { MasterResume } from '../types/resume';
@@ -7,13 +13,16 @@ interface ImportExportModalProps {
   isOpen: boolean;
   onClose: () => void;
   onImportMaster: (resume: MasterResume) => void;
+  getApiHeaders?: () => Promise<Record<string, string>>;
 }
 
 export const ImportExportModal: React.FC<ImportExportModalProps> = ({
   isOpen,
   onClose,
   onImportMaster,
+  getApiHeaders,
 }) => {
+
   const [mode, setMode] = useState<'url' | 'pdf' | 'text' | 'upload'>('text');
   const [url, setUrl] = useState('');
   const [rawText, setRawText] = useState('');
@@ -22,17 +31,20 @@ export const ImportExportModal: React.FC<ImportExportModalProps> = ({
 
   if (!isOpen) return null;
 
-  const handleParse = async (content: string, type: 'url' | 'pdf' | 'text') => {
+  const handleParse = async (content: string, type: 'url' | 'pdf' | 'text', pdfBase64?: string) => {
     setIsParsing(true);
     setErrorMsg(null);
     try {
-      const sanitizedContent = sanitizeText(content);
+      const sanitizedContent = pdfBase64 ? '' : sanitizeText(content);
+
+      const headers = getApiHeaders ? await getApiHeaders() : { 'Content-Type': 'application/json' };
       const res = await fetch('/api/gemini/parse-resume', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers,
         body: JSON.stringify({ 
           type, 
           content: sanitizedContent,
+          ...(pdfBase64 ? { pdfBase64 } : {}),
           model: localStorage.getItem('omibase_gemini_model') || 'gemini-3.1-flash-lite'
         }),
       });
@@ -56,11 +68,21 @@ export const ImportExportModal: React.FC<ImportExportModalProps> = ({
   const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    const isPdf = file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
     const reader = new FileReader();
     reader.onload = (event) => {
-        handleParse(event.target?.result as string, 'pdf');
+      const result = event.target?.result as string;
+      if (isPdf) {
+        handleParse('', 'pdf', result);
+      } else {
+        handleParse(result, 'text');
+      }
     };
-    reader.readAsText(file);
+    if (isPdf) {
+      reader.readAsDataURL(file);
+    } else {
+      reader.readAsText(file);
+    }
   };
 
   return (
@@ -106,9 +128,12 @@ export const ImportExportModal: React.FC<ImportExportModalProps> = ({
           <div className="border border-dashed border-slate-700 hover:border-indigo-500 rounded-xl p-4 text-center bg-slate-950/50 transition">
             <input type="file" accept=".pdf,.txt,.md,.rtf" onChange={handleFileUpload} className="hidden" id="modal-file-upload" />
             <label htmlFor="modal-file-upload" className="cursor-pointer flex flex-col items-center justify-center space-y-1">
+
               <FileText className="w-6 h-6 text-indigo-400" />
               <span className="text-xs font-semibold text-slate-200">Choose a file (PDF, TXT, MD, RTF)</span>
+              <span className="text-[11px] text-slate-500">Max file size: 15MB</span>
             </label>
+
           </div>
           )}
 
