@@ -35,20 +35,40 @@ app.use((_req: Request, res: Response, next: express.NextFunction) => {
   next();
 });
 
-// Simple In-Memory Rate Limiter (max 30 API requests per IP per 10 minutes)
-const ipRequestLog = new Map<string, { count: number; resetAt: number }>();
+// Tiered In-Memory Rate Limiter (60 general API calls vs. 15 heavy AI calls per IP per 10 mins)
+const generalRateLog = new Map<string, { count: number; resetAt: number }>();
+const geminiRateLog = new Map<string, { count: number; resetAt: number }>();
+
+function checkRateLimit(
+  store: Map<string, { count: number; resetAt: number }>,
+  key: string,
+  maxRequests: number,
+  windowMs: number
+): boolean {
+  const now = Date.now();
+  const record = store.get(key);
+  if (!record || now > record.resetAt) {
+    store.set(key, { count: 1, resetAt: now + windowMs });
+    return true;
+  }
+  if (record.count >= maxRequests) return false;
+  record.count += 1;
+  return true;
+}
+
 app.use('/api/', (req: Request, res: Response, next: express.NextFunction) => {
   const ip = req.ip || req.socket.remoteAddress || 'unknown';
-  const now = Date.now();
-  const record = ipRequestLog.get(ip);
-  if (!record || now > record.resetAt) {
-    ipRequestLog.set(ip, { count: 1, resetAt: now + 10 * 60 * 1000 });
-    return next();
-  }
-  if (record.count >= 30) {
+  if (!checkRateLimit(generalRateLog, ip, 60, 10 * 60 * 1000)) {
     return res.status(429).json({ error: 'Rate limit exceeded. Please wait a few minutes and try again.' });
   }
-  record.count += 1;
+  next();
+});
+
+app.use('/api/gemini', (req: Request, res: Response, next: express.NextFunction) => {
+  const ip = req.ip || req.socket.remoteAddress || 'unknown';
+  if (!checkRateLimit(geminiRateLog, ip, 15, 10 * 60 * 1000)) {
+    return res.status(429).json({ error: 'AI generation rate limit reached (15 requests per 10 minutes). Please pause briefly and retry.' });
+  }
   next();
 });
 
@@ -989,10 +1009,13 @@ app.post('/api/gemini/tailor-resume', async (req: Request, res: Response) => {
 
     const forcedNotes: string[] = [];
 
+    const pinnedSkillsSet = new Set<string>(masterResume.pinnedSkills || []);
+    const hiddenSkillsSet = new Set<string>(masterResume.hiddenSkills || []);
+
     const filteredExperiences = (masterResume.experiences || [])
-      .filter((e: any) => !e.hidden && !isExcluded('experiences', e.id))
+      .filter((e: any) => e.pinned || (!e.hidden && !isExcluded('experiences', e.id)))
       .map((e: any) => {
-        if (isIncluded('experiences', e.id)) forcedNotes.push(`Experience: ${e.role} at ${e.company}`);
+        if (e.pinned || isIncluded('experiences', e.id)) forcedNotes.push(`Experience: ${e.role} at ${e.company}`);
         return {
           company: e.company,
           role: e.role,
@@ -1004,6 +1027,10 @@ app.post('/api/gemini/tailor-resume', async (req: Request, res: Response) => {
       });
 
     const filteredCerts = (masterResume.certifications || []).filter((c: any) => {
+      if (c.pinned) {
+        forcedNotes.push(`Certification: ${c.name} (${c.issuer})`);
+        return true;
+      }
       if (isExcluded('certifications', c.id)) return false;
       if (isIncluded('certifications', c.id)) {
         forcedNotes.push(`Certification: ${c.name} (${c.issuer})`);
@@ -1013,6 +1040,10 @@ app.post('/api/gemini/tailor-resume', async (req: Request, res: Response) => {
     });
 
     const filteredTraining = (masterResume.training || []).filter((t: any) => {
+      if (t.pinned) {
+        forcedNotes.push(`Dev/Training: ${t.title || t.course} (${t.institution || t.provider})`);
+        return true;
+      }
       if (isExcluded('training', t.id)) return false;
       if (isIncluded('training', t.id)) {
         forcedNotes.push(`Dev/Training: ${t.title || t.course} (${t.institution || t.provider})`);
@@ -1022,6 +1053,10 @@ app.post('/api/gemini/tailor-resume', async (req: Request, res: Response) => {
     });
 
     const filteredLicenses = (masterResume.licenses || []).filter((l: any) => {
+      if (l.pinned) {
+        forcedNotes.push(`License: ${l.name} (${l.authority})`);
+        return true;
+      }
       if (isExcluded('licenses', l.id)) return false;
       if (isIncluded('licenses', l.id)) {
         forcedNotes.push(`License: ${l.name} (${l.authority})`);
@@ -1030,12 +1065,23 @@ app.post('/api/gemini/tailor-resume', async (req: Request, res: Response) => {
       return !l.hidden;
     });
 
+    (masterResume.projects || []).forEach((p: any) => {
+      if (p.pinned) forcedNotes.push(`Project: ${p.name}`);
+    });
+    (masterResume.education || []).forEach((edu: any) => {
+      if (edu.pinned) forcedNotes.push(`Education: ${edu.degree} in ${edu.fieldOfStudy} (${edu.institution})`);
+    });
+
     const filteredSkills = (masterResume.skillCategories || []).map((c: any) => {
       const isLangCat = c.category.toLowerCase().includes('language');
       const secKey = isLangCat ? 'languages' : 'skills';
       const keptSkills = (c.skills || []).filter((skill: string) => {
         const compositeId = `${c.id}::${skill}`;
-        if (isExcluded(secKey, compositeId)) return false;
+        if (pinnedSkillsSet.has(compositeId)) {
+          forcedNotes.push(`${isLangCat ? 'Language' : 'Skill'}: ${skill}`);
+          return true;
+        }
+        if (hiddenSkillsSet.has(compositeId) || isExcluded(secKey, compositeId)) return false;
         if (isIncluded(secKey, compositeId)) forcedNotes.push(`${isLangCat ? 'Language' : 'Skill'}: ${skill}`);
         return true;
       });
@@ -1103,7 +1149,7 @@ CRITICAL LANGUAGE & MOBILITY PROTOCOL:
 
 - ADAPTABILITY & LIKENESS PROTOCOL: In ALL tailored cover letters, explicitly highlight the candidate's extreme flexibility and rapid ability to learn. When the job description requests software/skills the candidate doesn't have EXACTLY, map their experience to similar software and highlight the "likeness and spirit" of their expertise to show how their underlying competency enables them to pick up new tools immediately. This is the paramount strength to be emphasised to win the HR screener.
 
-- CERTIFICATION & LICENSE FILTERING: Analyze the target Job Description and the candidate's full lists of certifications and licenses. Return ONLY the certifications and licenses that are directly relevant or valuable to the target role. Filter out any certifications or licenses that are unrelated to the target industry (for example, omit Liquor Licensing or SCUBA permits when applying for pure Software/AI Engineering roles, but include them when applying for Hospitality, Venue Operations, or Field roles). If no licenses are relevant to the target role, return an empty licenses array [].
+- CERTIFICATION & LICENSE FILTERING: Analyze the target Job Description and the candidate's full lists of certifications and licenses. Return ONLY the certifications and licenses that are directly relevant or valuable to the target role. ALWAYS include technical memberships, developer programs, and AI/Cloud accreditations (such as Google Developer Program / GEAR, AI Studio, Cloud ADK, or developer community memberships) whenever the role involves AI, software engineering, cloud, data, or IT leadership. Filter out non-technical permits (such as Liquor Licensing, First Aid, or SCUBA permits) when applying for pure Software/AI Engineering roles, unless the role involves venue operations, field safety, or hospitality. If no licenses are relevant to the target role, return an empty licenses array [].
 
 - JAPANESE PROFICIENCY GUARDRAIL: Never describe the candidate as "bilingual" or having "bilingual fluency". Always describe their Japanese ability strictly as "conversational Japanese" or "intermediate Japanese (JLPT N4 certified)", even when referencing bilingual media production or Tokyo corporate management.
 
@@ -1131,8 +1177,10 @@ COVER LETTER & RELEVANT LINKS PROTOCOL:
     (b) which links show the skills asked for in the job description
     (c) Representing the candidate in the best possible light.
   * Not all links are relevant and you do NOT need to use the maximum allowed on every job application (use 0 up to 3).
-  * ALL links must be placed just before the closing "Sincerely," each on its own separate line.
+
+  * Place a "RELEVANT LINKS:" heading at the very end of the coverLetter text with each link on its own separate line.
   * Beside each link in brackets afterwards, write a description of strictly ONE TO THREE WORDS (1-3 words only).
+  * Do NOT write "Sincerely," or a sign-off name inside coverLetter (the document template automatically appends the formal signature block below the links).
   * Only cite valid links present in the candidate's master data or projects catalog.
 
 Your MISSION is two-fold:
@@ -1442,9 +1490,21 @@ ${wrapUntrustedBlock('untrusted_job_description', cleanPosting)}`;
       targetJD: effectiveJobPosting,
       createdAt: new Date().toISOString(),
       ...variantData,
-      education: masterResume.education || [],
-      certifications: parsed.certifications || masterResume.certifications || [],
-      licenses: Array.isArray(parsed.licenses) ? parsed.licenses : (masterResume.licenses || []).filter((l: any) => !l.hidden),
+
+      education: (masterResume.education || []).filter((e: any) => e.pinned || !e.hidden),
+      certifications: (() => {
+        const aiCerts = Array.isArray(parsed.certifications) ? parsed.certifications : (masterResume.certifications || []).filter((c: any) => !c.hidden);
+        const pinnedCerts = (masterResume.certifications || []).filter((c: any) => c.pinned);
+        const seen = new Set(aiCerts.map((c: any) => (c.name || '').toLowerCase()));
+        return [...aiCerts, ...pinnedCerts.filter((c: any) => !seen.has((c.name || '').toLowerCase()))];
+      })(),
+      licenses: (() => {
+        const aiLics = Array.isArray(parsed.licenses) ? parsed.licenses : (masterResume.licenses || []).filter((l: any) => !l.hidden);
+        const pinnedLics = (masterResume.licenses || []).filter((l: any) => l.pinned);
+        const seen = new Set(aiLics.map((l: any) => (l.name || '').toLowerCase()));
+        return [...aiLics, ...pinnedLics.filter((l: any) => !seen.has((l.name || '').toLowerCase()))];
+      })(),
+
       variants: {
         [pageBudget !== undefined ? Number(pageBudget) : 0]: variantData,
       },

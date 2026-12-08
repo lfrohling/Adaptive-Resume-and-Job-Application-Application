@@ -54,10 +54,15 @@ export const ImportExportModal: React.FC<ImportExportModalProps> = ({
         throw new Error(err.error || 'Failed to parse');
       }
 
-      const parsedMaster: MasterResume = await res.json();
+      const parsedMaster: MasterResume & { parsingWarnings?: string[] } = await res.json();
+      const warnings = Array.isArray(parsedMaster.parsingWarnings) ? parsedMaster.parsingWarnings : [];
       const sanitizedMaster = sanitizeObject(parsedMaster);
       onImportMaster(sanitizedMaster);
+      if (warnings.length > 0) {
+        alert(`Document Imported with Notices:\n\n• ${warnings.join('\n• ')}`);
+      }
       onClose();
+
     } catch (e: any) {
       setErrorMsg(e.message || 'Error parsing. Try a different method.');
     } finally {
@@ -113,16 +118,12 @@ export const ImportExportModal: React.FC<ImportExportModalProps> = ({
         <div className="p-5 space-y-4 overflow-y-auto">
           {/* Tabs */}
           <div className="flex gap-2 border-b border-slate-800 pb-2">
-            {(['text', 'url', 'upload'] as const).map((m) => (
+            {(['text', 'upload'] as const).map((m) => (
                 <button key={m} onClick={() => setMode(m)} className={`px-3 py-1 text-xs rounded-lg ${mode === m ? 'bg-indigo-600 text-white' : 'text-slate-400 hover:text-white'}`}>
-                    {m === 'upload' ? 'UPLOAD' : m.toUpperCase()}
+                    {m === 'upload' ? 'UPLOAD FILE' : 'PASTE TEXT'}
                 </button>
             ))}
           </div>
-          
-          {mode === 'url' && (
-            <input type="url" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="Enter job posting URL" className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-xs text-slate-200" />
-          )}
 
           {mode === 'upload' && (
           <div className="border border-dashed border-slate-700 hover:border-indigo-500 rounded-xl p-4 text-center bg-slate-950/50 transition">
@@ -153,8 +154,8 @@ export const ImportExportModal: React.FC<ImportExportModalProps> = ({
               <div className="border-t border-rose-500/30 pt-2 mt-1">
                   Try another method:
                   <div className="flex gap-2 mt-1">
-                      {(['text', 'url', 'pdf'] as const).filter(m => m !== mode).map(m => (
-                          <button key={m} onClick={() => {setMode(m); setErrorMsg(null);}} className="text-indigo-400 hover:underline">{m.toUpperCase()}</button>
+                      {(['text', 'upload'] as const).filter(m => m !== mode).map(m => (
+                          <button key={m} onClick={() => {setMode(m); setErrorMsg(null);}} className="text-indigo-400 hover:underline">{m === 'upload' ? 'UPLOAD FILE' : 'PASTE TEXT'}</button>
                       ))}
                   </div>
               </div>

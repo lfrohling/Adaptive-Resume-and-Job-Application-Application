@@ -708,7 +708,7 @@ showToast(`Successfully ingested job (${budgetLabel} format)!`);
 
       const processedName = processGuestName(identifier);
       const processedEmail = processGuestEmail(processedName);
-      const baseResume = JANE_DOE_MASTER_RESUME;
+      const baseResume = structuredClone(JANE_DOE_MASTER_RESUME);
       const personalizedResume = applyNameReplacement(baseResume, processedName);
 
       setMasterResume({
@@ -1175,8 +1175,19 @@ showToast(`Successfully ingested job (${budgetLabel} format)!`);
         isDemoMode={isDemoMode}
       />
 
-      <footer className="no-print border-t border-slate-800/80 bg-slate-950 py-4 px-6 text-center text-[11px] text-slate-500">
-        © {new Date().getFullYear()} <span className="text-slate-300 font-semibold">Luke Frohling</span> • OmniBase Resume Engine • All Rights Reserved
+      <footer className="no-print border-t border-slate-800/80 bg-slate-950 py-4 px-6 text-center text-[11px] text-slate-500 flex flex-wrap items-center justify-center gap-x-2 gap-y-1">
+        <span>
+          © {new Date().getFullYear()} Built by <strong className="text-slate-300 font-semibold">Luke Frohling</strong> • OmniBase Resume Engine
+        </span>
+        <span>•</span>
+        <a
+          href="https://lukefrohling.com"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="text-cyan-400 hover:text-cyan-300 underline font-medium transition"
+        >
+          More Apps &amp; Contact: lukefrohling.com ↗
+        </a>
       </footer>
 
       {isByokModalOpen && (

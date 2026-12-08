@@ -57,6 +57,7 @@ export interface WorkExperience {
   bullets: BulletPoint[];
   technologies: string[];
   hidden?: boolean;
+  pinned?: boolean;
 }
 
 export interface ProjectItem {
@@ -69,6 +70,7 @@ export interface ProjectItem {
   bullets: BulletPoint[];
   technologies: string[];
   hidden?: boolean;
+  pinned?: boolean;
 }
 
 export interface SkillCategory {
@@ -86,6 +88,7 @@ export interface EducationItem {
   honors?: string;
   location?: string;
   hidden?: boolean;
+  pinned?: boolean;
 }
 
 export interface CertificationItem {
@@ -96,6 +99,7 @@ export interface CertificationItem {
   credentialId?: string;
   url?: string;
   hidden?: boolean;
+  pinned?: boolean;
 }
 
 export interface LicenseItem {
@@ -106,6 +110,7 @@ export interface LicenseItem {
   details?: string;
   credentialId?: string;
   hidden?: boolean;
+  pinned?: boolean;
 }
 
 export interface VolunteerItem {
@@ -117,6 +122,7 @@ export interface VolunteerItem {
   description: string;
   bullets?: string[];
   hidden?: boolean;
+  pinned?: boolean;
 }
 
 export interface TrainingItem {
@@ -127,6 +133,7 @@ export interface TrainingItem {
   description?: string;
   skillsLearned?: string[];
   hidden?: boolean;
+  pinned?: boolean;
 }
 
 export interface RefereeItem {
@@ -139,6 +146,7 @@ export interface RefereeItem {
   relationship?: string;
   notes?: string;
   hidden?: boolean;
+  pinned?: boolean;
 }
 
 export interface MasterResume {
@@ -160,6 +168,8 @@ export interface MasterResume {
   volunteer?: VolunteerItem[];
   training?: TrainingItem[];
   referees?: RefereeItem[];
+  pinnedSkills?: string[];
+  hiddenSkills?: string[];
   additionalHighlights: string[]; // Patents, publications, talks, volunteering
   debuggingMilestones?: string[];
   milestoneSections?: MilestoneSection[];

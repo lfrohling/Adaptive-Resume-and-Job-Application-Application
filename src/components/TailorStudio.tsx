@@ -406,8 +406,8 @@ export const TailorStudio: React.FC<TailorStudioProps> = ({
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        <div className="lg:col-span-5 bg-slate-900 border border-slate-800 rounded-2xl p-5 shadow-lg space-y-4">
+      <div className="grid grid-cols-1 md:grid-cols-12 gap-6">
+        <div className="md:col-span-5 bg-slate-900 border border-slate-800 rounded-2xl p-5 shadow-lg space-y-4">
           <div className="flex items-center justify-between border-b border-slate-800 pb-3">
             <div className="flex items-center gap-2">
               <Target className="w-5 h-5 text-indigo-400" />
@@ -560,7 +560,7 @@ export const TailorStudio: React.FC<TailorStudioProps> = ({
           )}
         </div>
 
-        <div className="lg:col-span-7 space-y-4">
+        <div className="md:col-span-7 space-y-4">
           <div className="flex bg-slate-900 border border-slate-800 p-1 rounded-2xl">
             <button
               onClick={() => handleSetActiveView('resume')}

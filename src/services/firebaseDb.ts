@@ -25,13 +25,15 @@ function sanitizeForFirestore<T>(data: T): T {
   return data;
 }
 
+const normalizeUserKey = (email: string) => email.trim().toLowerCase();
+
 export const saveMasterResumeToFirestore = async (email: string, resume: MasterResume) => {
-  const docRef = doc(db, 'users', email, 'data', 'masterResume');
+  const docRef = doc(db, 'users', normalizeUserKey(email), 'data', 'masterResume');
   await setDoc(docRef, sanitizeForFirestore(resume));
 };
 
 export const loadMasterResumeFromFirestore = async (email: string): Promise<MasterResume | null> => {
-  const docRef = doc(db, 'users', email, 'data', 'masterResume');
+  const docRef = doc(db, 'users', normalizeUserKey(email), 'data', 'masterResume');
   const snap = await getDoc(docRef);
   if (snap.exists()) {
     const data = snap.data() as MasterResume;
@@ -42,18 +44,18 @@ export const loadMasterResumeFromFirestore = async (email: string): Promise<Mast
 };
 
 export const saveTailoredResumeToFirestore = async (email: string, resume: TailoredResume) => {
-  const docRef = doc(db, 'users', email, 'history', resume.id);
+  const docRef = doc(db, 'users', normalizeUserKey(email), 'history', resume.id);
   await setDoc(docRef, sanitizeForFirestore(resume));
 };
 
 export const loadTailoredHistoryFromFirestore = async (email: string): Promise<TailoredResume[]> => {
-  const colRef = collection(db, 'users', email, 'history');
+  const colRef = collection(db, 'users', normalizeUserKey(email), 'history');
   const snap = await getDocs(query(colRef));
   return snap.docs.map(doc => doc.data() as TailoredResume);
 };
 
 export const deleteTailoredResumeFromFirestore = async (email: string, id: string) => {
-  const docRef = doc(db, 'users', email, 'history', id);
+  const docRef = doc(db, 'users', normalizeUserKey(email), 'history', id);
   await deleteDoc(docRef);
 };
 

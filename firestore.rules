@@ -1,8 +1,14 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
+    // Owner-only lock while registrations are closed.
+    // When opening multi-user SaaS later, change to:
+    // request.auth != null && request.auth.token.email_verified == true && request.auth.token.email.lower() == userId.lower()
     match /users/{userId}/{document=**} {
-      allow read, write: if true;
+      allow read, write: if request.auth != null
+        && request.auth.token.email_verified == true
+        && request.auth.token.email.lower() == 'lfrohling@gmail.com'
+        && userId.lower() == 'lfrohling@gmail.com';
     }
   }
 }

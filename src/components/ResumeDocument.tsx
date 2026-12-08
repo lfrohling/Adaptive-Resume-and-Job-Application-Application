@@ -284,14 +284,18 @@ export const ResumeDocument: React.FC<ResumeDocumentProps> = ({
         if (!passedSignOff) filteredLines.push('');
         continue;
       }
-      if (/^(sincerely|warm regards|kind regards|best regards|respectfully)[,.]?$/i.test(line)) {
-        passedSignOff = true;
+
+      if (/^relevant\s+links:?$/i.test(line)) {
         continue;
       }
-      if (passedSignOff) {
+      if (/^(sincerely|warm regards|kind regards|best regards|respectfully)([,.]|\s+.*)?$/i.test(line)) {
+        continue;
+      }
+      if (contact.fullName && line.toLowerCase() === contact.fullName.trim().toLowerCase()) {
         continue;
       }
       if (/^https?:\/\//i.test(line) || /^\*?\s*https?:\/\//i.test(line)) {
+
         linkLinesRaw.push(line.replace(/^\*?\s*/, ''));
       } else {
         filteredLines.push(line);
@@ -358,6 +362,21 @@ const generatePdf = () => {
   const originalTitle = document.title;
   const pdfBaseName = getExportFileName('pdf').replace(/\.pdf$/, '');
   document.title = pdfBaseName;
+
+  const source = document.getElementById('resume-document-container');
+  if (source) {
+    let mount = document.getElementById('print-mount');
+    if (!mount) {
+      mount = document.createElement('div');
+      mount.id = 'print-mount';
+      document.body.appendChild(mount);
+    }
+    mount.innerHTML = '';
+    const clone = source.cloneNode(true) as HTMLElement;
+    clone.style.minHeight = '0';
+    mount.appendChild(clone);
+  }
+
   setTimeout(() => {
     window.print();
     setTimeout(() => {
@@ -365,7 +384,6 @@ const generatePdf = () => {
     }, 3000);
   }, 120);
 };
-
 
   const copyToClipboard = (text: string, type: string) => {
     navigator.clipboard.writeText(text);
@@ -1031,7 +1049,7 @@ const generatePdf = () => {
           </header>
 
           {activeDoc === 'cover_letter' ? (
-            <div className="mt-6 text-xs text-slate-800 space-y-5 leading-relaxed max-w-2xl mx-auto p-4 border border-slate-100 rounded-lg">
+            <div className="mt-6 print:mt-2 text-xs text-slate-800 space-y-5 print:space-y-2.5 leading-relaxed print:leading-snug max-w-2xl mx-auto p-4 print:p-2 border border-slate-100 rounded-lg">
               {(() => {
                 const cl = getStructuredCoverLetter();
                 return (
@@ -1059,7 +1077,8 @@ const generatePdf = () => {
                         ))}
                       </div>
                     )}
-                    <div className="pt-6 border-t border-slate-100 mt-6">
+
+                    <div className="pt-6 print:pt-3 border-t border-slate-100 mt-6 print:mt-3 print-page-break-avoid">
                       <p>{cl.signOff.closing}</p>
                       <p className="font-bold text-slate-950 text-sm mt-3">{cl.signOff.name}</p>
                       <hr className="my-2 border-slate-300 w-1/3" />
@@ -1175,13 +1194,14 @@ const generatePdf = () => {
               )}
 
               {education.length > 0 && (
-                <section className="col-span-full">
+                <section className="col-span-full print-page-break-avoid">
                   <h2 className={themeClasses.sectionTitle}>Education</h2>
                   <div className="flex flex-wrap gap-4 text-xs">
                     {education.map((edu, eIdx) => {
                       const safeGrad = formatSingleDateSafe(edu.graduationYear);
                       return (
-                        <div key={eIdx} className="border border-slate-200 rounded-lg p-3 flex-1 min-w-[200px]">
+                        <div key={eIdx} className="border border-slate-200 rounded-lg p-3 flex-1 min-w-[200px] print-page-break-avoid">
+
                           <div className="font-bold">
                             {edu.degree} in {edu.fieldOfStudy}
                           </div>
@@ -1197,8 +1217,9 @@ const generatePdf = () => {
               )}
 
               {certifications.length > 0 && (
-                <section className="col-span-full mt-4">
+                <section className="col-span-full mt-4 print-page-break-avoid">
                   <h2 className={themeClasses.sectionTitle}>Certifications</h2>
+
                   <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
                     {certifications.map((cert, cIdx) => {
                       const safeCertDate = formatSingleDateSafe(cert.date);

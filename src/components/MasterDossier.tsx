@@ -46,7 +46,9 @@ import {
   Layers,
   History,
   Copy,
+  Pin,
 } from 'lucide-react';
+
 import {
   MasterResume,
   WorkExperience,
@@ -302,6 +304,53 @@ export const MasterDossier: React.FC<MasterDossierProps> = ({
     };
     handleUpdateMaster(updated);
     onShowToast(`Item visibility toggled.`);
+  };
+
+  const handleTogglePin = (section: keyof MasterResume, id: string) => {
+    const currentSection = masterResume[section as keyof MasterResume];
+    if (!Array.isArray(currentSection)) return;
+
+    const updated = {
+      ...masterResume,
+      [section]: currentSection.map((item: any) => {
+        if (item.id !== id) return item;
+        const nextPinned = !item.pinned;
+        return { ...item, pinned: nextPinned, hidden: nextPinned ? false : item.hidden };
+      }),
+    };
+    handleUpdateMaster(updated);
+    onShowToast('Pinned status updated.');
+  };
+
+  const handleToggleSkillPin = (catId: string, skill: string) => {
+    const key = `${catId}::${skill}`;
+    const pinnedList = new Set(masterResume.pinnedSkills || []);
+    const hiddenList = new Set(masterResume.hiddenSkills || []);
+    if (pinnedList.has(key)) {
+      pinnedList.delete(key);
+    } else {
+      pinnedList.add(key);
+      hiddenList.delete(key);
+    }
+    handleUpdateMaster({
+      ...masterResume,
+      pinnedSkills: Array.from(pinnedList),
+      hiddenSkills: Array.from(hiddenList),
+    });
+  };
+
+  const handleToggleSkillHide = (catId: string, skill: string) => {
+    const key = `${catId}::${skill}`;
+    const hiddenList = new Set(masterResume.hiddenSkills || []);
+    if (hiddenList.has(key)) {
+      hiddenList.delete(key);
+    } else {
+      hiddenList.add(key);
+    }
+    handleUpdateMaster({
+      ...masterResume,
+      hiddenSkills: Array.from(hiddenList),
+    });
   };
 
   // --- CERTIFICATIONS HANDLERS ---
@@ -1108,6 +1157,7 @@ export const MasterDossier: React.FC<MasterDossierProps> = ({
               className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-1.5 text-slate-100 focus:outline-none focus:border-indigo-500"
             />
           </div>
+
           <div>
             <label className="text-slate-400 block mb-1 flex items-center gap-1.5">
               <Compass className="w-3.5 h-3.5 text-amber-400" />
@@ -1122,6 +1172,40 @@ export const MasterDossier: React.FC<MasterDossierProps> = ({
             />
           </div>
         </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs pt-3 mt-3 border-t border-slate-800/70">
+          <div>
+            <label className="text-slate-400 block mb-1">Personal Website / Portfolio URL</label>
+            <input
+              type="url"
+              value={draftContact.website ?? ''}
+              onChange={(e) => handleUpdateContact('website', e.target.value)}
+              placeholder="https://yourportfolio.com"
+              className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-1.5 text-slate-100 focus:outline-none focus:border-indigo-500"
+            />
+          </div>
+          <div>
+            <label className="text-slate-400 block mb-1">LinkedIn Profile URL</label>
+            <input
+              type="url"
+              value={draftContact.linkedin ?? ''}
+              onChange={(e) => handleUpdateContact('linkedin', e.target.value)}
+              placeholder="https://linkedin.com"
+              className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-1.5 text-slate-100 focus:outline-none focus:border-indigo-500"
+            />
+          </div>
+          <div>
+            <label className="text-slate-400 block mb-1">GitHub Profile URL</label>
+            <input
+              type="url"
+              value={draftContact.github ?? ''}
+              onChange={(e) => handleUpdateContact('github', e.target.value)}
+              placeholder="https://github.com"
+              className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-1.5 text-slate-100 focus:outline-none focus:border-indigo-500"
+            />
+          </div>
+        </div>
+
         <div className="flex items-center justify-end pt-3">
           <button
             onClick={handleSaveContact}
@@ -1278,8 +1362,8 @@ export const MasterDossier: React.FC<MasterDossierProps> = ({
 
       {/* 1. EXPERIENCE TAB */}
       {activeSubTab === 'experience' && (
-        <div className="space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-800 pb-3 px-1">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
+          <div className="col-span-full flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-800 pb-3 px-1">
             <div className="text-xs text-slate-400">
               <span>Showing all {masterResume.experiences.length} career positions ingested from canonical records.</span>
               <span className="text-slate-500 block sm:inline sm:ml-2">Click any card to expand/collapse bullets</span>
@@ -1362,18 +1446,35 @@ export const MasterDossier: React.FC<MasterDossierProps> = ({
                         <span className="text-indigo-400 font-medium">{exp.bullets.length} bullets</span>
                       </div>
                     </div>
+
                     <div className="flex items-center gap-2 shrink-0">
                       <button
                         type="button"
                         onClick={(e) => {
                           e.stopPropagation();
-                          handleToggleVisibility('experiences', exp.id);
+                          handleTogglePin('experiences', exp.id);
                         }}
-                        className="p-1 rounded-full text-slate-400 hover:text-slate-200 transition"
-                        title={exp.hidden ? 'Show on tailored resumes' : 'Hide from tailored resumes'}
+                        className={`p-1 rounded-full transition cursor-pointer ${
+                          exp.pinned ? 'text-slate-300' : 'text-slate-700/60 hover:text-slate-400'
+                        }`}
+                        title={exp.pinned ? 'Pinned (Always included)' : 'Pin (Always include on resumes)'}
                       >
-                        {exp.hidden ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                        <Pin className="w-4 h-4" />
                       </button>
+                      {!exp.pinned && (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleToggleVisibility('experiences', exp.id);
+                          }}
+                          className="p-1 rounded-full text-slate-400 hover:text-slate-200 transition"
+                          title={exp.hidden ? 'Show on tailored resumes' : 'Hide from tailored resumes'}
+                        >
+                          {exp.hidden ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                        </button>
+                      )}
+
                       {isEditingExperience && (
                         <>
                           <button
@@ -1723,13 +1824,42 @@ export const MasterDossier: React.FC<MasterDossierProps> = ({
                 </div>
 
                 <div className="flex flex-wrap gap-1.5">
-                  {cat.skills.map((skill, idx) => (
+                  {cat.skills.map((skill, idx) => {
+                    const skillKey = `${cat.id}::${skill}`;
+                    const isSkillPinned = (masterResume.pinnedSkills || []).includes(skillKey);
+                    const isSkillHidden = (masterResume.hiddenSkills || []).includes(skillKey);
+                    return (
                     <span
                       key={idx}
-                      className="group inline-flex items-center gap-1.5 bg-slate-800 hover:bg-slate-750 text-slate-200 text-xs px-2.5 py-1 rounded-lg border border-slate-700"
+                      className={`group inline-flex items-center gap-1.5 text-xs px-2.5 py-1 rounded-lg border transition ${
+                        isSkillHidden
+                          ? 'bg-slate-950 border-slate-900 text-slate-600 opacity-40'
+                          : 'bg-slate-800 hover:bg-slate-750 text-slate-200 border-slate-700'
+                      }`}
                     >
                       <span>{skill}</span>
+                      <button
+                        type="button"
+                        onClick={() => handleToggleSkillPin(cat.id, skill)}
+                        className={`transition cursor-pointer ${
+                          isSkillPinned ? 'text-slate-300' : 'text-slate-700/60 hover:text-slate-400'
+                        }`}
+                        title={isSkillPinned ? 'Pinned (Always included)' : 'Pin skill (Always include)'}
+                      >
+                        <Pin className="w-3 h-3" />
+                      </button>
+                      {!isSkillPinned && (
+                        <button
+                          type="button"
+                          onClick={() => handleToggleSkillHide(cat.id, skill)}
+                          className="text-slate-500 hover:text-slate-200 transition cursor-pointer"
+                          title={isSkillHidden ? 'Show skill' : 'Hide skill'}
+                        >
+                          {isSkillHidden ? <EyeOff className="w-3 h-3" /> : <Eye className="w-3 h-3" />}
+                        </button>
+                      )}
                       {isEditingSkills && (
+
                         <button
                           onClick={() => {
                             setDeletingSkill({ catId: cat.id, skill: skill });
@@ -1753,7 +1883,8 @@ export const MasterDossier: React.FC<MasterDossierProps> = ({
                         </div>
                       )}
                     </span>
-                  ))}
+                    );
+                  })}
                 </div>
 
                 {/* Quick Add Skill Input */}
@@ -1780,8 +1911,8 @@ export const MasterDossier: React.FC<MasterDossierProps> = ({
 
       {/* 3. KEY PROJECTS TAB */}
       {activeSubTab === 'projects' && (
-        <div className="space-y-4">
-          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 border-b border-slate-800 pb-3">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
+          <div className="col-span-full flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 border-b border-slate-800 pb-3">
             <div>
               <h2 className="text-base font-bold text-white flex items-center gap-2">
                 <FolderGit2 className="w-4 h-4 text-indigo-400" />
@@ -1816,7 +1947,7 @@ export const MasterDossier: React.FC<MasterDossierProps> = ({
 
           {/* Add Project Modal / Form */}
           {isAddingProject && (
-            <div className="bg-slate-900 border border-indigo-500/40 rounded-2xl p-5 shadow-lg space-y-4">
+            <div className="col-span-full bg-slate-900 border border-indigo-500/40 rounded-2xl p-5 shadow-lg space-y-4">
               <div className="flex items-center justify-between border-b border-slate-800 pb-3">
                 <h3 className="text-sm font-bold text-white">Add New Project</h3>
                 <div className="inline-flex rounded-lg bg-slate-950 p-1 border border-slate-800 gap-1">
@@ -2224,12 +2355,24 @@ export const MasterDossier: React.FC<MasterDossierProps> = ({
                     </button>
                     <button
                       type="button"
-                      onClick={() => handleToggleVisibility('projects', proj.id)}
-                      className="p-1 rounded-full text-slate-400 hover:text-slate-200 transition"
-                      title={proj.hidden ? 'Show on resumes' : 'Hide from resumes'}
+                      onClick={() => handleTogglePin('projects', proj.id)}
+                      className={`p-1 rounded-full transition cursor-pointer ${
+                        proj.pinned ? 'text-slate-300' : 'text-slate-700/60 hover:text-slate-400'
+                      }`}
+                      title={proj.pinned ? 'Pinned (Always included)' : 'Pin (Always include on resumes)'}
                     >
-                      {proj.hidden ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                      <Pin className="w-4 h-4" />
                     </button>
+                    {!proj.pinned && (
+                      <button
+                        type="button"
+                        onClick={() => handleToggleVisibility('projects', proj.id)}
+                        className="p-1 rounded-full text-slate-400 hover:text-slate-200 transition"
+                        title={proj.hidden ? 'Show on resumes' : 'Hide from resumes'}
+                      >
+                        {proj.hidden ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                      </button>
+                    )}
 
                     <button
                       type="button"
@@ -2374,7 +2517,7 @@ export const MasterDossier: React.FC<MasterDossierProps> = ({
               </div>
             </div>
           )}
-
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
           {masterResume.executiveSummaries.map((summary) => (
             <div key={summary.id} className="bg-slate-900 border border-slate-800 rounded-xl p-5 space-y-2 shadow-sm">
               <div className="flex items-center justify-between">
@@ -2412,6 +2555,7 @@ export const MasterDossier: React.FC<MasterDossierProps> = ({
               />
             </div>
           ))}
+          </div>
         </div>
       )}
 
@@ -2432,14 +2576,30 @@ export const MasterDossier: React.FC<MasterDossierProps> = ({
               >
                 <div className="flex items-start justify-between gap-2">
                   <div className="font-semibold text-white">{edu.degree} in {edu.fieldOfStudy}</div>
-                  <button
-                    type="button"
-                    onClick={() => handleToggleVisibility('education', edu.id)}
-                    className="p-1 rounded-full text-slate-400 hover:text-slate-200 transition shrink-0"
-                    title={edu.hidden ? 'Show on tailored resumes' : 'Hide from tailored resumes'}
-                  >
-                    {edu.hidden ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                  </button>
+
+                  <div className="flex items-center gap-1 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => handleTogglePin('education', edu.id)}
+                      className={`p-1 rounded-full transition cursor-pointer ${
+                        edu.pinned ? 'text-slate-300' : 'text-slate-700/60 hover:text-slate-400'
+                      }`}
+                      title={edu.pinned ? 'Pinned (Always included)' : 'Pin (Always include on resumes)'}
+                    >
+                      <Pin className="w-4 h-4" />
+                    </button>
+                    {!edu.pinned && (
+                      <button
+                        type="button"
+                        onClick={() => handleToggleVisibility('education', edu.id)}
+                        className="p-1 rounded-full text-slate-400 hover:text-slate-200 transition"
+                        title={edu.hidden ? 'Show on tailored resumes' : 'Hide from tailored resumes'}
+                      >
+                        {edu.hidden ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                      </button>
+                    )}
+                  </div>
+
                 </div>
                 <div className="text-slate-400">{edu.institution} {edu.location && `• ${edu.location}`}</div>
                 {edu.honors && <div className="text-indigo-400 text-[11px]">{edu.honors}</div>}
@@ -2602,15 +2762,29 @@ export const MasterDossier: React.FC<MasterDossierProps> = ({
                           </a>
                         )}
                       </div>
+
                       <div className="flex items-center gap-1 shrink-0 ml-2">
                         <button
                           type="button"
-                          onClick={() => handleToggleVisibility('certifications', c.id)}
-                          className="p-1 rounded-full text-slate-400 hover:text-slate-200 transition"
-                          title={c.hidden ? 'Show on resumes' : 'Hide from resumes'}
+                          onClick={() => handleTogglePin('certifications', c.id)}
+                          className={`p-1 rounded-full transition cursor-pointer ${
+                            c.pinned ? 'text-slate-300' : 'text-slate-700/60 hover:text-slate-400'
+                          }`}
+                          title={c.pinned ? 'Pinned (Always included)' : 'Pin (Always include on resumes)'}
                         >
-                          {c.hidden ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                          <Pin className="w-4 h-4" />
                         </button>
+                        {!c.pinned && (
+                          <button
+                            type="button"
+                            onClick={() => handleToggleVisibility('certifications', c.id)}
+                            className="p-1 rounded-full text-slate-400 hover:text-slate-200 transition"
+                            title={c.hidden ? 'Show on resumes' : 'Hide from resumes'}
+                          >
+                            {c.hidden ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                          </button>
+                        )}
+
                         <button
                           type="button"
                           onClick={() => handleStartEditCert(c)}
@@ -2784,15 +2958,29 @@ export const MasterDossier: React.FC<MasterDossierProps> = ({
                         {lic.authority} {lic.date && `• ${lic.date}`}
                       </div>
                     </div>
+
                     <div className="flex items-center gap-1 shrink-0">
                       <button
                         type="button"
-                        onClick={() => handleToggleVisibility('licenses', lic.id)}
-                        className="p-1 rounded-full text-slate-400 hover:text-slate-200 transition"
-                        title={lic.hidden ? 'Show on tailored resumes' : 'Hide from tailored resumes'}
+                        onClick={() => handleTogglePin('licenses', lic.id)}
+                        className={`p-1 rounded-full transition cursor-pointer ${
+                          lic.pinned ? 'text-slate-300' : 'text-slate-700/60 hover:text-slate-400'
+                        }`}
+                        title={lic.pinned ? 'Pinned (Always included)' : 'Pin (Always include on resumes)'}
                       >
-                        {lic.hidden ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                        <Pin className="w-4 h-4" />
                       </button>
+                      {!lic.pinned && (
+                        <button
+                          type="button"
+                          onClick={() => handleToggleVisibility('licenses', lic.id)}
+                          className="p-1 rounded-full text-slate-400 hover:text-slate-200 transition"
+                          title={lic.hidden ? 'Show on tailored resumes' : 'Hide from tailored resumes'}
+                        >
+                          {lic.hidden ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                        </button>
+                      )}
+
                       <button
                         type="button"
                         onClick={() => {
@@ -2964,15 +3152,29 @@ export const MasterDossier: React.FC<MasterDossierProps> = ({
                       </div>
                       {vol.period && <div className="text-[11px] text-slate-500">{vol.period}</div>}
                     </div>
+
                     <div className="flex items-center gap-1 shrink-0">
                       <button
                         type="button"
-                        onClick={() => handleToggleVisibility('volunteer', vol.id)}
-                        className="p-1 rounded-full text-slate-400 hover:text-slate-200 transition"
-                        title={vol.hidden ? 'Show on tailored resumes' : 'Hide from tailored resumes'}
+                        onClick={() => handleTogglePin('volunteer', vol.id)}
+                        className={`p-1 rounded-full transition cursor-pointer ${
+                          vol.pinned ? 'text-slate-300' : 'text-slate-700/60 hover:text-slate-400'
+                        }`}
+                        title={vol.pinned ? 'Pinned (Always included)' : 'Pin (Always include on resumes)'}
                       >
-                        {vol.hidden ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                        <Pin className="w-4 h-4" />
                       </button>
+                      {!vol.pinned && (
+                        <button
+                          type="button"
+                          onClick={() => handleToggleVisibility('volunteer', vol.id)}
+                          className="p-1 rounded-full text-slate-400 hover:text-slate-200 transition"
+                          title={vol.hidden ? 'Show on tailored resumes' : 'Hide from tailored resumes'}
+                        >
+                          {vol.hidden ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                        </button>
+                      )}
+
                       <button
                         type="button"
                         onClick={() => {
@@ -3169,15 +3371,29 @@ export const MasterDossier: React.FC<MasterDossierProps> = ({
                         {tr.institution} {tr.year && `• ${tr.year}`}
                       </div>
                     </div>
+
                     <div className="flex items-center gap-1 shrink-0">
                       <button
                         type="button"
-                        onClick={() => handleToggleVisibility('training', tr.id)}
-                        className="p-1 rounded-full text-slate-400 hover:text-slate-200 transition"
-                        title={tr.hidden ? 'Show on resumes' : 'Hide from resumes'}
+                        onClick={() => handleTogglePin('training', tr.id)}
+                        className={`p-1 rounded-full transition cursor-pointer ${
+                          tr.pinned ? 'text-slate-300' : 'text-slate-700/60 hover:text-slate-400'
+                        }`}
+                        title={tr.pinned ? 'Pinned (Always included)' : 'Pin (Always include on resumes)'}
                       >
-                        {tr.hidden ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                        <Pin className="w-4 h-4" />
                       </button>
+                      {!tr.pinned && (
+                        <button
+                          type="button"
+                          onClick={() => handleToggleVisibility('training', tr.id)}
+                          className="p-1 rounded-full text-slate-400 hover:text-slate-200 transition"
+                          title={tr.hidden ? 'Show on resumes' : 'Hide from resumes'}
+                        >
+                          {tr.hidden ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                        </button>
+                      )}
+
                       <button
                         type="button"
                         onClick={() => {
@@ -3412,15 +3628,29 @@ export const MasterDossier: React.FC<MasterDossierProps> = ({
                         <div className="text-xs font-medium text-indigo-400">{r.role}</div>
                         <div className="text-xs text-slate-300">{r.organization}</div>
                       </div>
+
                       <div className="flex items-center gap-1 shrink-0">
                         <button
                           type="button"
-                          onClick={() => handleToggleVisibility('referees', r.id)}
-                          className="p-1 rounded-full text-slate-400 hover:text-slate-200 transition"
-                          title={r.hidden ? 'Show on resumes' : 'Hide from resumes'}
+                          onClick={() => handleTogglePin('referees', r.id)}
+                          className={`p-1 rounded-full transition cursor-pointer ${
+                            r.pinned ? 'text-slate-300' : 'text-slate-700/60 hover:text-slate-400'
+                          }`}
+                          title={r.pinned ? 'Pinned (Always included)' : 'Pin (Always include on resumes)'}
                         >
-                          {r.hidden ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                          <Pin className="w-4 h-4" />
                         </button>
+                        {!r.pinned && (
+                          <button
+                            type="button"
+                            onClick={() => handleToggleVisibility('referees', r.id)}
+                            className="p-1 rounded-full text-slate-400 hover:text-slate-200 transition"
+                            title={r.hidden ? 'Show on resumes' : 'Hide from resumes'}
+                          >
+                            {r.hidden ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                          </button>
+                        )}
+
                         <button
                           type="button"
                           onClick={() => {
