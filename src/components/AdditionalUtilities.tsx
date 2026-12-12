@@ -137,45 +137,32 @@ CRITICAL DIRECTIVE: Do not alter, omit, or rename any of these JSOL keys, array 
         </div>
 
         <div className="grid grid-cols-2 md:grid-cols-3 gap-3 pt-3 border-t border-slate-800">
-            <button onClick={onOpenSnapshotsModal} className="flex items-center justify-center gap-2 px-3 py-2 bg-slate-800 hover:bg-slate-700 text-indigo-300 border border-slate-700 rounded-xl text-xs font-semibold transition">
+            <button onClick={onOpenSnapshotsModal} className="flex items-center justify-center gap-2 px-3 py-2 bg-slate-800 hover:bg-slate-700 text-indigo-300 border border-slate-700 rounded-xl text-xs font-semibold transition cursor-pointer">
                 <History className="w-3.5 h-3.5" /> Snapshots & History
-            </button>
-            <button onClick={onSyncCanonicalTruth} className="flex items-center justify-center gap-2 px-3 py-2 bg-slate-800 hover:bg-slate-700 text-cyan-300 border border-slate-700 rounded-xl text-xs font-semibold transition">
-                <Sparkles className="w-3.5 h-3.5" /> Sync 11-Page Truth
             </button>
             <button 
                 onClick={isDemoMode ? handleExportRestricted : onExportTxt} 
-                className={`flex items-center justify-center gap-2 px-3 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 rounded-xl text-xs font-semibold transition ${isDemoMode ? 'opacity-50 cursor-not-allowed' : ''}`}
+                className={`flex items-center justify-center gap-2 px-3 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 rounded-xl text-xs font-semibold transition ${isDemoMode ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'}`}
             >
                 <FileText className="w-3.5 h-3.5" /> Export Core Profile (TXT)
             </button>
             <button 
                 onClick={isDemoMode ? handleExportRestricted : onExportJson} 
-                className={`flex items-center justify-center gap-2 px-3 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 rounded-xl text-xs font-semibold transition ${isDemoMode ? 'opacity-50 cursor-not-allowed' : ''}`}
+                className={`flex items-center justify-center gap-2 px-3 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 rounded-xl text-xs font-semibold transition ${isDemoMode ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'}`}
             >
                 <Download className="w-3.5 h-3.5" /> Export JSON
             </button>
             {onExportPdf && (
                 <button 
                     onClick={isDemoMode ? handleExportRestricted : onExportPdf} 
-                    className={`flex items-center justify-center gap-2 px-3 py-2 bg-slate-800 hover:bg-slate-700 text-rose-300 border border-slate-700 rounded-xl text-xs font-semibold transition ${isDemoMode ? 'opacity-50 cursor-not-allowed' : ''}`}
+                    className={`flex items-center justify-center gap-2 px-3 py-2 bg-slate-800 hover:bg-slate-700 text-rose-300 border border-slate-700 rounded-xl text-xs font-semibold transition ${isDemoMode ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'}`}
                 >
                     <FileText className="w-3.5 h-3.5" /> Export Core Profile (PDF)
                 </button>
             )}
             {onOpenImportModal && (
-                <button onClick={onOpenImportModal} className="flex items-center justify-center gap-2 px-3 py-2 bg-slate-800 hover:bg-slate-700 text-indigo-300 border border-slate-700 rounded-xl text-xs font-semibold transition">
+                <button onClick={onOpenImportModal} className="flex items-center justify-center gap-2 px-3 py-2 bg-slate-800 hover:bg-slate-700 text-indigo-300 border border-slate-700 rounded-xl text-xs font-semibold transition cursor-pointer">
                     <Upload className="w-3.5 h-3.5" /> Import
-                </button>
-            )}
-            {onOpenDirectoryGuide && (
-                <button onClick={onOpenDirectoryGuide} className="flex items-center justify-center gap-2 px-3 py-2 bg-slate-800 hover:bg-slate-700 text-cyan-300 border border-slate-700 rounded-xl text-xs font-semibold transition">
-                    <Folder className="w-3.5 h-3.5" /> Local Folder
-                </button>
-            )}
-            {onResetToSample && (
-                <button onClick={onResetToSample} className="flex items-center justify-center gap-2 px-3 py-2 bg-rose-950 hover:bg-rose-900 text-rose-300 border border-rose-700 rounded-xl text-xs font-semibold transition">
-                    <RefreshCw className="w-3.5 h-3.5" /> Reset to Sample
                 </button>
             )}
             <button
@@ -192,6 +179,7 @@ CRITICAL DIRECTIVE: Do not alter, omit, or rename any of these JSOL keys, array 
                 <RefreshCw className="w-3.5 h-3.5" /> Reboot Backend Server
             </button>
         </div>
+
       </div>
     </div>
   );
